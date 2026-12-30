@@ -2117,7 +2117,8 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   factory->type_parameters = parse_declaration_parameters(p);
   Node *base = NULL, *parent = NULL, *base_arguments = NULL;
   Node *inline_base = NULL, *before_super = NULL, *super_branch = NULL;
-  int js_class = frontend_javascript_source(l->source) && !extends_host(l);
+  int host_parent = extends_host(l);
+  int js_class = frontend_javascript_source(l->source) && !host_parent;
   int deferred_super = 0, constructor_uses_base_member = 0;
   Node *interfaces = NULL, *last_interface = NULL;
   if (!js_class && heritage_clause(l, "implements")) {
@@ -3240,10 +3241,11 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
             }
             slot = &(*slot)->next;
           }
-          if (call && (source_base || error_base || (!method->items && !call->items))) {
+          if (call && (source_base || error_base || host_parent ||
+                       (!method->items && !call->items))) {
             /* Keep local declarations and side effects in source order. The
              * base arguments can refer to bindings in this prefix. */
-            base_arguments = call->items;
+            base_arguments = host_parent ? NULL : call->items;
             Node *after = (*slot)->next;
             if (binding) {
               /* The initialized receiver is the runtime result of a super
