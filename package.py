@@ -40,6 +40,7 @@ REQUIRES = ()
 PORTABLE_REQUIRES = REQUIRES
 USES_TREE = True
 USES_JVM = False
+RECORD_PROVIDERS = (ROOT / "library_records.py",)
 
 
 if __name__ == "__main__":
