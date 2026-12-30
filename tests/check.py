@@ -249,6 +249,8 @@ def rejected_sources(package, output):
     with tempfile.TemporaryDirectory(dir=output) as folder:
         for name, text in (
             ("empty-query.ts", "declare function f<T>(): T;\ntype A = typeof f<>;"),
+            ("empty-declaration-list.ts", "for (let x of []) {\n  foo: var;\n"
+             "  (function () { return x; });\n}"),
             ("reserved-parameter.ts", "type Broken<out in> = {};"),
             ("reserved-variance-class.ts", "type A<out class> = {};"),
             ("diagnostic-columns.ts", "const x = \"\U0001F408\"; missing; nextValue;\r\n"
