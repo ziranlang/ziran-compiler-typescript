@@ -213,6 +213,11 @@ print("operand", out.join());
 out = [];
 (function () { "use strict"; [Map, TypeError, Array].forEach(function (c) { try { c.prototype = {}; } catch (e) { out.push(e.name); } }); })();
 print("prototype", out.join());
+function inspectCaller() { return arguments.callee.caller; }
+function outer(value) { return inspectCaller() === outer && value; }
+function strictOuter() { "use strict"; return inspectCaller(); }
+function plain() { return inspectCaller() === plain; }
+print("caller", outer(42), plain(), strictOuter() === null, inspectCaller.caller === null);
 `
 )(console.log);
 

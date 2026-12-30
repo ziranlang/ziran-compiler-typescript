@@ -66,4 +66,5 @@ values ,3,6,,,3,q
 parameters inner,inner,outer,own,outer,outer
 operand 2,12
 prototype TypeError,TypeError,TypeError
+caller 42 true true true
 window name function
