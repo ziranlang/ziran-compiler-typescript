@@ -35,6 +35,7 @@ EXPORTS = (
 )
 # Java and Python require the exported lexer, expression and source parsers.
 REQUIRES = ()
+PORTABLE_REQUIRES = REQUIRES
 
 
 if __name__ == "__main__":
