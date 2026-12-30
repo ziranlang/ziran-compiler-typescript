@@ -1,3 +1,4 @@
+#include "../../../../modules/math/decimal.h"
 #include "../../core/frontend.h"
 #include "../../core/punctuation.h"
 #include <ctype.h>
@@ -265,6 +266,55 @@ static size_t scan_digits(Source *s, size_t start, int base) {
     i++;
   }
   return i;
+}
+
+/* scan_digits has checked the spelling and separators have been removed.
+ * Preserve the original token text and round once on both compiler hosts. */
+static double decimal_literal(Source *s, size_t start, const char *text) {
+  char digits[ZIRAN_DECIMAL_DIGITS + 1];
+  size_t used = 0;
+  int fraction = 0;
+  int64_t exponent = 0;
+  while (*text && *text != 'e' && *text != 'E') {
+    char digit = *text++;
+    if (digit == '.') {
+      fraction = 1;
+      continue;
+    }
+    exponent -= fraction;
+    if (!used && digit == '0') {
+      continue;
+    }
+    if (used < sizeof digits) {
+      digits[used++] = digit;
+    } else {
+      /* The last slot records any nonzero digit beyond the exact prefix. */
+      exponent++;
+      if (digit != '0') {
+        digits[used - 1] = '1';
+      }
+    }
+  }
+  if (*text) {
+    text++;
+    int negative = *text == '-';
+    if (negative || *text == '+') {
+      text++;
+    }
+    if (!*text) {
+      source_error(s, start, "invalid numeric literal");
+    }
+    int64_t scale = 0;
+    while (*text && scale <= UINT32_MAX) {
+      scale = 10 * scale + (*text++ - '0');
+    }
+    exponent += negative ? -scale : scale;
+  }
+  double value;
+  if (ziran_decimal_short(digits, used, exponent, &value)) {
+    return value;
+  }
+  return ziran_decimal(digits, used, exponent);
 }
 
 /* Longest match, with bounded lookahead. Most punctuation has no second
@@ -545,11 +595,7 @@ void lex_next(Lexer *l) {
       if (k == i - start) {
         raw = text;
       }
-      char *end;
-      t.number = strtod(text, &end);
-      if (*end) {
-        source_error(s, start, "invalid numeric literal");
-      }
+      t.number = decimal_literal(s, start, text);
       if (t.legacy && legacy_octal) {
         t.number = 0;
         for (size_t j = 0; text[j]; j++) {

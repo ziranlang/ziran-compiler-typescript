@@ -23,6 +23,8 @@ def recorded_module_output(package, output):
 # take different checking and lowering paths through the same package.
 FIXTURES = (("typescript-frontend", "tests/main.ts", recorded_output),
             ("javascript-frontend", "tests/main.mjs", recorded_module_output),
+            ("typescript-decimals", "tests/decimals.ts",
+             lambda package, output: (package / "tests/decimals.expected").read_text()),
             ("typescript-escapes", "tests/escapes.ts",
              lambda package, output: (package / "tests/escapes.expected").read_text()),
             ("typescript-default-properties", "tests/default-properties.ts",
