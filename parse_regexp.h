@@ -69,22 +69,6 @@ static int regexp_property(Source *source, size_t start, size_t end, int strings
   return 0;
 }
 
-int lex_identifier_point(uint32_t point, int first) {
-  size_t lo = 0,
-         hi = sizeof regexp_identifier_ranges / sizeof *regexp_identifier_ranges;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (point < regexp_identifier_ranges[mid].first) {
-      hi = mid;
-    } else if (point > regexp_identifier_ranges[mid].last) {
-      lo = mid + 1;
-    } else {
-      return !first || regexp_identifier_ranges[mid].starts_name;
-    }
-  }
-  return 0;
-}
-
 typedef struct RegexpName {
   struct RegexpName *next;
   size_t at, length, depth;
