@@ -319,7 +319,7 @@ static double decimal_literal(Source *s, size_t start, const char *text) {
 
 /* Longest match, with bounded lookahead. Most punctuation has no second
    byte, so avoid searching the entire operator vocabulary for each token. */
-static size_t operator_length(const char *p, size_t n, int java) {
+static size_t operator_length(const char *p, size_t n) {
   if (n < 2) {
     return 1;
   }
@@ -350,7 +350,7 @@ static size_t operator_length(const char *p, size_t n, int java) {
       return c == '.' ? 3 : 1;
     }
   }
-  if (b == '>' && (a == '=' || (java && a == '-'))) {
+  if (b == '>' && a == '=') {
     return 2;
   }
   /* A decimal after '?' belongs to a conditional expression. */
@@ -543,12 +543,12 @@ void lex_next(Lexer *l) {
     } else {
       i = scan_digits(s, i, 10);
       int legacy_octal = 0;
-      if (!l->java_literals && p[start] == '0' && i > start + 1 &&
-          p[start + 1] == '_') {
+      int check_zero = !l->rules || !l->rules->allow_leading_zero;
+      if (check_zero && p[start] == '0' && i > start + 1 && p[start + 1] == '_') {
         source_syntax_diagnostic(s, start + 1,
                                  "TS6188: Numeric separators are not allowed here.");
       }
-      if (!l->java_literals && p[start] == '0' && i > start + 1 &&
+      if (check_zero && p[start] == '0' && i > start + 1 &&
           isdigit((unsigned char)p[start + 1])) {
         size_t octal = start + 1;
         while (octal < i && p[octal] >= '0' && p[octal] <= '7') {
@@ -628,19 +628,8 @@ void lex_next(Lexer *l) {
       i++;
     }
     t.text = raw;
-  } else if (l->java_literals && i + 2 < n && !memcmp(p + i, "\"\"\"", 3)) {
-    size_t start = i + 3;
-    i = start;
-    while (i + 2 < n && memcmp(p + i, "\"\"\"", 3)) {
-      i += p[i] == '\\' ? 2 : 1;
-    }
-    if (i + 2 >= n) {
-      source_error(s, start, "unterminated Java text block");
-    }
-    t.kind = TOK_STRING;
-    t.text_length = i - start;
-    t.text = source_text(s->arena, p + start, t.text_length);
-    i += 3;
+  } else if (l->rules && l->rules->symbol && l->rules->symbol(s, &t)) {
+    i = t.end;
   } else if (p[i] == '\'' || p[i] == '"') {
     char quote = p[i++];
     size_t start = i;
@@ -665,7 +654,7 @@ void lex_next(Lexer *l) {
     }
   } else {
     t.kind = TOK_OPERATOR;
-    t.text_length = operator_length(p + i, n - i, l->java_literals);
+    t.text_length = operator_length(p + i, n - i);
     t.text = source_punctuation(s->arena, p + i, t.text_length);
     i += t.text_length;
   }
