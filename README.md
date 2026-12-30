@@ -31,8 +31,11 @@ source builds.
 
 `check` builds the actual archive-linked standalone compiler, headless
 saved-image consumer and independent specification validator, then runs the
-fixture checks of every frontend package. To check the SDK command driver
-separately, optionally comparing image bytes with the standalone images:
+fixtures for this frontend only. From the SDK root, run
+`npm run check -- --frontend typescript` to include the portable compiler and
+the regressions listed in `tests/sdk/suite.txt`.
+
+To compare the SDK command driver with the standalone images, run
 
 ```sh
 python3 frontends/typescript/tests/check.py --sdk /absolute/path/to/ziran \
