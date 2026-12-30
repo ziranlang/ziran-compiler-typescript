@@ -1,20 +1,7 @@
 #ifndef ZIRAN_PARSER_H
 #define ZIRAN_PARSER_H
-#include "../../core/source.h"
+#include "../../core/tree.h"
 #include <string.h>
-
-/* The same ZX operation identifies numeric constants and emitted expressions. */
-static inline int binary_id(const char *op) {
-  static const char *const ops[] = {
-      "+",  "-", "*", "/", "%",  "**", "===", "!==", "<",  "<=", ">",
-      ">=", "&", "|", "^", "<<", ">>", ">>>", "in",  "==", "!="};
-  for (size_t i = 0; i < sizeof ops / sizeof *ops; i++) {
-    if (!strcmp(op, ops[i])) {
-      return i;
-    }
-  }
-  return -1;
-}
 
 typedef struct {
   Lexer lex;
@@ -58,8 +45,6 @@ int typescript_predefined_type(const char *);
 Node *parse_class_factory(Node *);
 Node *parse_class_receiver(Node *);
 void parse_infer_class_name(Node *left, Node *rhs);
-int parse_assignment_operator(const char *);
-int parse_precedence(const char *);
 void parse_resolution_mode(Parser *, const char *);
 Node *parse_expression(Parser *, int);
 Node *parse_statement(Parser *);
@@ -101,5 +86,4 @@ void parse_member_name(Parser *, Node *, int type_member);
 int parse_pattern_signature(Lexer);
 void signature_parameters(Node *, int function_type);
 void parse_check_accessor(Node *fn, size_t name_start, int setter);
-void parse_append(Node **, Node **, Node *);
 #endif

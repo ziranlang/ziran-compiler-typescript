@@ -4,21 +4,6 @@
 #include <ctype.h>
 #include <string.h>
 
-void parse_append(Node **head, Node **tail, Node *node) {
-  if (!node) {
-    return;
-  }
-  if (*tail) {
-    (*tail)->next = node;
-  } else {
-    *head = node;
-  }
-  while (node->next) {
-    node = node->next;
-  }
-  *tail = node;
-}
-
 /* TypeScript sources are always strict, so future reserved words cannot bind
  * names. Property names and member accesses use parse_name directly. */
 int parse_keyword(Lexer *lexer) {
