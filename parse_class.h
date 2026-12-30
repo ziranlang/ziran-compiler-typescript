@@ -2075,14 +2075,6 @@ static const char *class_base_name(Node *base) {
   return name;
 }
 
-/* Whether a class of a page's script extends a class of the host that makes its
- * instances itself. */
-static int extends_host(Lexer *l) {
-  Lexer look = *l;
-  return web_script(l->source) && token_take(&look, "extends") &&
-         token_is(&look, "AudioWorkletProcessor");
-}
-
 static Node *parse_class_impl(Parser *p, int declaration, int abstract,
                               Node **allocation) {
   Lexer *l = &p->lex;
@@ -2117,8 +2109,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   factory->type_parameters = parse_declaration_parameters(p);
   Node *base = NULL, *parent = NULL, *base_arguments = NULL;
   Node *inline_base = NULL, *before_super = NULL, *super_branch = NULL;
-  int host_parent = extends_host(l);
-  int js_class = frontend_javascript_source(l->source) && !host_parent;
+  int js_class = frontend_javascript_source(l->source);
   int deferred_super = 0, constructor_uses_base_member = 0;
   Node *interfaces = NULL, *last_interface = NULL;
   if (!js_class && heritage_clause(l, "implements")) {
@@ -3241,11 +3232,10 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
             }
             slot = &(*slot)->next;
           }
-          if (call && (source_base || error_base || host_parent ||
-                       (!method->items && !call->items))) {
+          if (call && (source_base || error_base || (!method->items && !call->items))) {
             /* Keep local declarations and side effects in source order. The
              * base arguments can refer to bindings in this prefix. */
-            base_arguments = host_parent ? NULL : call->items;
+            base_arguments = call->items;
             Node *after = (*slot)->next;
             if (binding) {
               /* The initialized receiver is the runtime result of a super
