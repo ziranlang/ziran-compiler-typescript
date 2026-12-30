@@ -30,3 +30,9 @@ member_values.py
 text_reads.py
 field_types.py
 spread_calls.py
+typed_numbers.py
+package_types.py
+jsx_dynamic.py
+narrowed_values.py
+weak_tables.py
+top_level_await.py
