@@ -2452,6 +2452,10 @@
     "dispatchEvent(event: Event): boolean;"
     "}"
 },
+{"MediaSourceHandle", 0,
+    "{"
+    "}"
+},
 {"NavigationHistoryEntry", 0,
     "{"
     "readonly id: string;"
