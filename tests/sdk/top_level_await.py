@@ -74,6 +74,12 @@ static void zx_module_init(void) { zxv_export("next", zxv_callback(next)); }
     ran = program(work, 'import { read } from "./bridge";\n'
                         'console.log(read(), await Promise.resolve(read()));\n', 'counter.ts')
     assert ran.returncode == 0 and ran.stdout == '41 42\n', ran
+    # import() keeps the object of the C file apart from the file's own storage.
+    ran = program(work, 'const m = await import("./counter.c");\n'
+                        'const again = await import("./counter.c");\n'
+                        'console.log(Object.keys(m).join(), m === again, m.next(0), again.next(0));\n',
+                  'counter.mjs')
+    assert ran.returncode == 0 and ran.stdout == 'next true 41 42\n', ran
 
 
 def main():
