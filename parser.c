@@ -4621,7 +4621,7 @@ Node *parse_statement(Parser *p) {
   CoverInitializer *outer = p->cover_initializers;
   size_t start = p->lex.token.start;
   size_t doc = p->lex.jsdoc;
-  if (doc && p->lex.js_mode == JS_CHECKED && p->statement_depth == 1) {
+  if (doc && p->lex.js_mode == JS_CHECKED) {
     doc_definitions(p);
   }
   Node *result = parse_statement_body(p);
@@ -4721,6 +4721,7 @@ static Node *parse_statement_body(Parser *p) {
   if (token_take(l, "{")) {
     n->kind = N_BLOCK;
     DocBinding *outer_values = p->doc_values;
+    Node *outer_types = p->doc_types;
     int prologue = p->function_block;
     if (prologue) {
       p->doc_values = NULL;
@@ -4753,6 +4754,7 @@ static Node *parse_statement_body(Parser *p) {
     }
     finish_function_signatures(n->items);
     p->doc_values = outer_values;
+    p->doc_types = outer_types;
     p->local_classes = outer_classes;
     return using_scope(n);
   }
