@@ -4439,12 +4439,24 @@ static Node *import(Parser *p) {
     if (l->token.kind == TOK_STRING) {
       check_export_name(p, &l->token);
     }
+    /* Only the local side is a binding. A reserved export name may be
+     * imported under an ordinary identifier. */
+    Lexer after = *l;
+    lex_next(&after);
+    if (!token_is(&after, "as")) {
+      parse_strict_identifier(p);
+    }
     name->text = parse_name(p);
-    name->a = source_node(l->source, N_NAME, name->start);
     if (token_is(l, "as")) {
       check_escaped_word(l);
+      lex_next(l);
+      parse_strict_identifier(p);
+      name->a = make(p, N_NAME);
+      name->a->text = parse_name(p);
+    } else {
+      name->a = source_node(l->source, N_NAME, name->start);
+      name->a->text = name->text;
     }
-    name->a->text = token_take(l, "as") ? parse_name(p) : name->text;
     check_import_name(name);
     parse_append(&n->items, &tail, name);
     if (frontend_javascript_source(l->source)) {
@@ -6242,6 +6254,36 @@ static void module_binding(Node *target) {
   }
 }
 
+/* A named default class is lowered as a scoped expression. Its local
+ * declaration still participates in the module's merge restrictions. */
+static void check_default_class_merge(Node *root, Node *item) {
+  Lexer name = {.source = item->source, .at = item->name_start};
+  lex_next(&name);
+  if (token_is(&name, "class") || name.token.kind != TOK_NAME) {
+    return;
+  }
+  for (Node *other = root->items; other; other = other->next) {
+    Node *id = NULL;
+    if (other->kind == N_INTERFACE && !(other->flags & F_NAMESPACE)) {
+      id = other;
+    } else if (other->flags & F_NAMESPACE) {
+      if (other->kind == N_EMPTY) {
+        id = other;
+      } else if (other->kind == N_VARIABLES && other->items) {
+        id = other->items->a;
+      }
+    }
+    if (id && id->text && !strcmp(id->text, name.token.text)) {
+      const char *message = "TS2652: Merged declaration '%s' cannot include a default "
+                            "export declaration. Consider adding a separate 'export "
+                            "default %s' declaration instead.";
+      source_diagnostic(item->source, item->name_start, message, id->text, id->text);
+      source_diagnostic(id->source, id->name_start ? id->name_start : id->start,
+                        message, id->text, id->text);
+    }
+  }
+}
+
 static void module_declarations(Node *root) {
   Node *previous = NULL, *assignment = NULL;
   int other_exports = 0;
@@ -6263,6 +6305,9 @@ static void module_declarations(Node *root) {
         (item->kind != N_EXPORT && item->kind != N_FUNCTION) ||
         (item->kind == N_FUNCTION && !item->a)) {
       continue;
+    }
+    if (item->kind == N_EXPORT && (item->flags & F_CLASS)) {
+      check_default_class_merge(root, item);
     }
     if (previous) {
       int function = previous->kind == N_FUNCTION || item->kind == N_FUNCTION;

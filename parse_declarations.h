@@ -503,6 +503,9 @@ static void namespace_import(Parser *p, Node *request, Node **tail, int exported
   Node *binding = make(p, N_BIND);
   binding->text = "*";
   binding->a = make(p, N_NAME);
+  if (!exported) {
+    parse_strict_identifier(p);
+  }
   binding->a->text = parse_name(p);
   binding->b = make(p, N_OBJECT);
   parse_append(&request->items, tail, binding);
