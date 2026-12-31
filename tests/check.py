@@ -53,6 +53,26 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("/** @template {string} T @typedef {{k:T}} Box */\n/** @type {Box<number>} */ let x;", {}, ["2344@2:16"]),
+    ("/** @template {string} T @typedef {{k:T}} Box */\n/** @type {Box<string>} */ let x;", {}, []),
+    ("/** @template {string} T @typedef {{k:T}} Box */\n/** @type {Box<'ok'>} */ let x;", {}, []),
+    ("/** @template {string} T @typedef {{k:T}} Box */\n/** @type {Box<false>} */ let x;", {}, ["2344@2:16"]),
+    ("/** @template {string} T @typedef {{k:T}} Box */\n/** @type {Box<any>} */ let x;", {}, []),
+    ("/** @template {number} T,U @typedef {{k:T, v:U}} Box */\n/** @type {Box<number, string>} */ let x;", {}, []),
+    ("let obj={a:1}; obj.a=0;", {}, []),
+    ("let n=1; n ??= 2;", {}, []),
+    ("let n=1; n=missing=0;", {}, ["2304@1:12"]),
+    ("function f(){let n; n=1;}", {}, []),
+    ("function C(){} C.prototype.test = function(){};", {}, []),
+    ("a=b=function(){};", {}, ["2304@1:1", "2304@1:3"]),
+    ("let b; const a=b=1;", {}, []),
+    ("const a=b=()=>0;", {}, ["2304@1:9"]),
+    ("Element.prototype.remove ??= function() {};", {}, ["2304@1:1"]),
+    ("module.exports = {};", {}, []),
+    ("exports.a = 1;", {}, []),
+    ("foo=1;", {}, ["2304@1:1"]),
+    ("foo.bar=1;", {}, ["2304@1:1"]),
+    ("// @ts-nocheck\nx=y=0;", {}, []),
     ("/** @import x = require('types') */", {}, ["1005@1:15", "1141@1:15"]),
     ("/** @import * as f from './lib' with */", {}, ["1464@1:33", "2857@1:33", "1005@1:38"]),
     ("/** @import { A } from './lib' with { type: 'json' } */\n/** @type {A} */ let a;", {}, ["2857@1:32"]),
@@ -613,6 +633,8 @@ def verify_check_js(compiler, output, env, results):
         config.write_text(json.dumps(config_data))
         heritage = "/** @augments A<number> */\nclass B extends A {}"
         roots = [
+            ("type Box<T extends string> = {k:T};", "/** @type {Box<number>} */ let x;", ["2344"]),
+            ("type Box<T extends string> = {k:T};", "/** @type {Box<string>} */ let x;", []),
             ("declare class A<T> { x: T }", heritage, []),
             ("export declare class A<T> {}", heritage, ["2304"]),
             ("declare class Other<T> {}", heritage, ["2304"]),

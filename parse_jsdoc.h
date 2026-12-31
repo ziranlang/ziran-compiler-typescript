@@ -356,6 +356,7 @@ static void doc_references(Source *source, Node *type, size_t offset, unsigned d
     Node *ref = source_node(source, N_TYPE_NAME, offset + type->start);
     ref->text = type->text;
     ref->items = type->items;
+    ref->name_start = offset;
     ref->next = source->jsdoc_references;
     source->jsdoc_references = ref;
   }
@@ -1434,6 +1435,7 @@ static int doc_bad_assignment(Parser *p, Node *source, Node *target) {
 }
 
 static void doc_expression(Parser *p, Node *expr) {
+  doc_writes(p, expr);
   if (!expr) {
     return;
   }

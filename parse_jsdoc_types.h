@@ -15,10 +15,37 @@ static DocBinding *doc_binding(Parser *p, const char *name) {
   return NULL;
 }
 
+/* Resolve assignment targets after the binder has seen forward declarations.
+ * A chained assignment may begin inside a variable initializer. */
+static void doc_writes(Parser *p, Node *expr) {
+  if (p->function_depth || p->statement_depth > 1) {
+    return;
+  }
+  for (; expr && expr->kind == N_BINARY && parse_assignment_operator(expr->text);
+       expr = expr->b) {
+    Node *root = expr->a;
+    while (root && (root->kind == N_GET || root->kind == N_INDEX)) {
+      root = root->a;
+    }
+    if (!root || root->kind != N_NAME || !strcmp(root->text, "this") ||
+        !strcmp(root->text, "super") || !strcmp(root->text, "globalThis") ||
+        (root != expr->a &&
+         (!strcmp(root->text, "module") || !strcmp(root->text, "exports")))) {
+      continue;
+    }
+    Node *ref = source_node(root->source, N_NAME, root->start);
+    ref->text = root->text;
+    ref->a = root;
+    ref->next = root->source->jsdoc_references;
+    root->source->jsdoc_references = ref;
+  }
+}
+
 static DocBinding *doc_bind(Parser *p, const char *name, Node *value) {
   if (!name) {
     return NULL;
   }
+  doc_writes(p, value);
   DocBinding *v = source_alloc(p->lex.source->arena, sizeof *v);
   *v = (DocBinding){.name = name, .value = value, .next = p->doc_values};
   p->doc_values = v;
@@ -38,12 +65,17 @@ static Node *doc_alias(Parser *p, const char *name) {
  * parameter with a default. Multiple tags form a single ordered list. */
 static const char *doc_template(Source *s, const char *at, const char *end, Node **head,
                                 Node **tail) {
+  Node *constraint = NULL;
   if (at < end && *at == '{') {
     const char *close = doc_close(at + 1, end);
     if (close == end) {
       return end;
     }
+    const char *begin = at + 1;
     at = doc_space(close + 1, end);
+    if (at < end && *at != '@') {
+      constraint = doc_type(s, begin, close);
+    }
   }
   while (at < end) {
     int optional = *at == '[';
@@ -54,6 +86,8 @@ static const char *doc_template(Source *s, const char *at, const char *end, Node
       at = doc_space(at + 5, end);
     }
     Node *param = source_node(s, N_TYPE_PARAMETER, at - s->text);
+    param->annotation = constraint;
+    constraint = NULL;
     const char *last = doc_name(at, end);
     while (last < end && isspace((unsigned char)*last) &&
            ((last - at == 2 && !memcmp(at, "in", 2)) ||
@@ -80,7 +114,7 @@ static const char *doc_template(Source *s, const char *at, const char *end, Node
         at++;
       }
       if (!depth) {
-        param->annotation = doc_type(s, begin, at - 1);
+        param->a = doc_type(s, begin, at - 1);
       }
     }
     parse_append(head, tail, param);
@@ -133,7 +167,7 @@ static Node *doc_instantiate(Node *alias, Node *arg) {
   for (Node *param = alias->type_parameters; param; param = param->next) {
     Node *bound = source_node(param->source, N_TYPE_PARAMETER, param->start);
     bound->text = param->text;
-    bound->annotation = arg ? arg : doc_substitute(param->annotation, bindings, 0);
+    bound->annotation = arg ? arg : doc_substitute(param->a, bindings, 0);
     if (!bound->annotation) {
       return NULL;
     }
