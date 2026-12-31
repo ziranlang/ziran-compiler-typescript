@@ -1800,6 +1800,8 @@
     "\"timeout\": __lib.XMLHttpRequestEventTargetEventMapProgressEvent;"
     "}"
 },
+{"GPUSupportedFeatures", 0, "ReadonlySet<string>"},
+{"WGSLLanguageFeatures", 0, "ReadonlySet<string>"},
 {"EventListener", 0, "(evt: Event) => void"},
 {"ViewTransitionUpdateCallback", 0, "() => any"},
 {"VideoFrameRequestCallback", 0, "(now: number, metadata: VideoFrameCallbackMetadata) => void"},
@@ -4606,6 +4608,41 @@
     "readonly message: string;"
     "}"
 },
+{"ImageData", 0,
+    "{"
+    "readonly colorSpace: \"display-p3\" | \"srgb\";"
+    "readonly data: ImageDataArray;"
+    "readonly height: number;"
+    "readonly width: number;"
+    "}"
+},
+{"VideoColorSpace", 0,
+    "{"
+    "readonly fullRange: null | false | true;"
+    "readonly matrix: null | \"bt470bg\" | \"bt709\" | \"rgb\" | \"smpte170m\";"
+    "readonly primaries: null | \"bt470bg\" | \"bt709\" | \"smpte170m\";"
+    "readonly transfer: null | \"bt709\" | \"smpte170m\" | \"iec61966-2-1\";"
+    "toJSON: () => VideoColorSpaceInit;"
+    "}"
+},
+{"VideoFrame", 0,
+    "{"
+    "readonly codedHeight: number;"
+    "readonly codedRect: DOMRectReadOnly | null;"
+    "readonly codedWidth: number;"
+    "readonly colorSpace: VideoColorSpace;"
+    "readonly displayHeight: number;"
+    "readonly displayWidth: number;"
+    "readonly duration: null | number;"
+    "readonly format: null | \"BGRA\" | \"BGRX\" | \"I420\" | \"I420A\" | \"I422\" | \"I444\" | \"NV12\" | \"RGBA\" | \"RGBX\";"
+    "readonly timestamp: number;"
+    "readonly visibleRect: DOMRectReadOnly | null;"
+    "allocationSize: (options?: VideoFrameCopyToOptions | undefined) => number;"
+    "clone: () => VideoFrame;"
+    "close: () => void;"
+    "copyTo: (destination: AllowSharedBufferSource, options?: VideoFrameCopyToOptions | undefined) => Promise<PlaneLayout[]>;"
+    "}"
+},
 {"DeviceMotionEventAcceleration", 0,
     "{"
     "readonly x: null | number;"
@@ -4997,6 +5034,353 @@
     "readonly right: number;"
     "readonly top: number;"
     "toJSON: () => any;"
+    "}"
+},
+{"GPU", 0,
+    "{"
+    "readonly wgslLanguageFeatures: WGSLLanguageFeatures;"
+    "getPreferredCanvasFormat: () => GPUTextureFormat;"
+    "requestAdapter: (options?: GPURequestAdapterOptions | undefined) => Promise<GPUAdapter | null>;"
+    "}"
+},
+{"GPUAdapter", 0,
+    "{"
+    "readonly features: GPUSupportedFeatures;"
+    "readonly info: GPUAdapterInfo;"
+    "readonly limits: GPUSupportedLimits;"
+    "requestDevice: (descriptor?: GPUDeviceDescriptor | undefined) => Promise<GPUDevice>;"
+    "}"
+},
+{"GPUAdapterInfo", 0,
+    "{"
+    "readonly architecture: string;"
+    "readonly description: string;"
+    "readonly device: string;"
+    "readonly isFallbackAdapter: boolean;"
+    "readonly subgroupMaxSize: number;"
+    "readonly subgroupMinSize: number;"
+    "readonly vendor: string;"
+    "}"
+},
+{"GPUBindGroup", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUBindGroupLayout", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUBuffer", 0,
+    "{"
+    "readonly mapState: \"mapped\" | \"pending\" | \"unmapped\";"
+    "readonly size: number;"
+    "readonly usage: number;"
+    "destroy: () => void;"
+    "getMappedRange: (offset?: number | undefined, size?: number | undefined) => ArrayBuffer;"
+    "mapAsync: (mode: number, offset?: number | undefined, size?: number | undefined) => Promise<void>;"
+    "unmap: () => void;"
+    "label: string;"
+    "}"
+},
+{"GPUCanvasContext", 0,
+    "{"
+    "readonly canvas: HTMLCanvasElement | OffscreenCanvas;"
+    "configure: (configuration: GPUCanvasConfiguration) => void;"
+    "getConfiguration: () => GPUCanvasConfiguration | null;"
+    "getCurrentTexture: () => GPUTexture;"
+    "unconfigure: () => void;"
+    "}"
+},
+{"GPUCommandBuffer", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUCommandEncoder", 0,
+    "{"
+    "beginComputePass: (descriptor?: GPUComputePassDescriptor | undefined) => GPUComputePassEncoder;"
+    "beginRenderPass: (descriptor: GPURenderPassDescriptor) => GPURenderPassEncoder;"
+    "clearBuffer: (buffer: GPUBuffer, offset?: number | undefined, size?: number | undefined) => void;"
+    "copyBufferToBuffer: { (source: GPUBuffer, destination: GPUBuffer, size?: number | undefined): void; (source: GPUBuffer, sourceOffset: number, destination: GPUBuffer, destinationOffset: number, size?: number | undefined): void; };"
+    "copyBufferToTexture: { (source: GPUTexelCopyBufferInfo, destination: GPUTexelCopyTextureInfo, copySize: GPUExtent3D): void; (source: GPUTexelCopyBufferInfo, destination: GPUTexelCopyTextureInfo, copySize: Iterable<number>): void; };"
+    "copyTextureToBuffer: { (source: GPUTexelCopyTextureInfo, destination: GPUTexelCopyBufferInfo, copySize: GPUExtent3D): void; (source: GPUTexelCopyTextureInfo, destination: GPUTexelCopyBufferInfo, copySize: Iterable<number>): void; };"
+    "copyTextureToTexture: { (source: GPUTexelCopyTextureInfo, destination: GPUTexelCopyTextureInfo, copySize: GPUExtent3D): void; (source: GPUTexelCopyTextureInfo, destination: GPUTexelCopyTextureInfo, copySize: Iterable<number>): void; };"
+    "finish: (descriptor?: GPUCommandBufferDescriptor | undefined) => GPUCommandBuffer;"
+    "resolveQuerySet: (querySet: GPUQuerySet, firstQuery: number, queryCount: number, destination: GPUBuffer, destinationOffset: number) => void;"
+    "insertDebugMarker: (markerLabel: string) => void;"
+    "popDebugGroup: () => void;"
+    "pushDebugGroup: (groupLabel: string) => void;"
+    "label: string;"
+    "}"
+},
+{"GPUCompilationInfo", 0,
+    "{"
+    "readonly messages: readonly GPUCompilationMessage[];"
+    "}"
+},
+{"GPUCompilationMessage", 0,
+    "{"
+    "readonly length: number;"
+    "readonly lineNum: number;"
+    "readonly linePos: number;"
+    "readonly message: string;"
+    "readonly offset: number;"
+    "readonly type: \"error\" | \"info\" | \"warning\";"
+    "}"
+},
+{"GPUComputePassEncoder", 0,
+    "{"
+    "dispatchWorkgroups: (workgroupCountX: number, workgroupCountY?: number | undefined, workgroupCountZ?: number | undefined) => void;"
+    "dispatchWorkgroupsIndirect: (indirectBuffer: GPUBuffer, indirectOffset: number) => void;"
+    "end: () => void;"
+    "setPipeline: (pipeline: GPUComputePipeline) => void;"
+    "setBindGroup: { (index: number, bindGroup: GPUBindGroup | null, dynamicOffsets?: number[] | undefined): void; (index: number, bindGroup: GPUBindGroup | null, dynamicOffsetsData: Uint32Array<ArrayBufferLike>, dynamicOffsetsDataStart: number, dynamicOffsetsDataLength: number): void; (index: number, bindGroup: GPUBindGroup | null, dynamicOffsets?: Iterable<number> | undefined): void; };"
+    "insertDebugMarker: (markerLabel: string) => void;"
+    "popDebugGroup: () => void;"
+    "pushDebugGroup: (groupLabel: string) => void;"
+    "label: string;"
+    "}"
+},
+{"GPUComputePipeline", 0,
+    "{"
+    "label: string;"
+    "getBindGroupLayout: (index: number) => GPUBindGroupLayout;"
+    "}"
+},
+{"GPUDevice", 0,
+    "{"
+    "readonly adapterInfo: GPUAdapterInfo;"
+    "readonly features: GPUSupportedFeatures;"
+    "readonly limits: GPUSupportedLimits;"
+    "readonly lost: Promise<GPUDeviceLostInfo>;"
+    "onuncapturederror: ((this: GPUDevice, ev: GPUUncapturedErrorEvent) => any) | null;"
+    "readonly queue: GPUQueue;"
+    "createBindGroup: (descriptor: GPUBindGroupDescriptor) => GPUBindGroup;"
+    "createBindGroupLayout: (descriptor: GPUBindGroupLayoutDescriptor) => GPUBindGroupLayout;"
+    "createBuffer: (descriptor: GPUBufferDescriptor) => GPUBuffer;"
+    "createCommandEncoder: (descriptor?: GPUCommandEncoderDescriptor | undefined) => GPUCommandEncoder;"
+    "createComputePipeline: (descriptor: GPUComputePipelineDescriptor) => GPUComputePipeline;"
+    "createComputePipelineAsync: (descriptor: GPUComputePipelineDescriptor) => Promise<GPUComputePipeline>;"
+    "createPipelineLayout: (descriptor: GPUPipelineLayoutDescriptor) => GPUPipelineLayout;"
+    "createQuerySet: (descriptor: GPUQuerySetDescriptor) => GPUQuerySet;"
+    "createRenderBundleEncoder: (descriptor: GPURenderBundleEncoderDescriptor) => GPURenderBundleEncoder;"
+    "createRenderPipeline: (descriptor: GPURenderPipelineDescriptor) => GPURenderPipeline;"
+    "createRenderPipelineAsync: (descriptor: GPURenderPipelineDescriptor) => Promise<GPURenderPipeline>;"
+    "createSampler: (descriptor?: GPUSamplerDescriptor | undefined) => GPUSampler;"
+    "createShaderModule: (descriptor: GPUShaderModuleDescriptor) => GPUShaderModule;"
+    "createTexture: (descriptor: GPUTextureDescriptor) => GPUTexture;"
+    "destroy: () => void;"
+    "importExternalTexture: (descriptor: GPUExternalTextureDescriptor) => GPUExternalTexture;"
+    "popErrorScope: () => Promise<GPUError | null>;"
+    "pushErrorScope: (filter: GPUErrorFilter) => void;"
+    "addEventListener: { <K extends keyof GPUDeviceEventMap>(type: K, listener: (this: GPUDevice, ev: GPUDeviceEventMap[K]) => any, options?: boolean | AddEventListenerOptions | undefined): void; (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions | undefined): void; };"
+    "removeEventListener: { <K extends keyof GPUDeviceEventMap>(type: K, listener: (this: GPUDevice, ev: GPUDeviceEventMap[K]) => any, options?: boolean | EventListenerOptions | undefined): void; (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions | undefined): void; };"
+    "dispatchEvent: (event: Event) => boolean;"
+    "label: string;"
+    "}"
+},
+{"GPUDeviceLostInfo", 0,
+    "{"
+    "readonly message: string;"
+    "readonly reason: \"destroyed\" | \"unknown\";"
+    "}"
+},
+{"GPUExternalTexture", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUInternalError", 0,
+    "{"
+    "readonly message: string;"
+    "}"
+},
+{"GPUOutOfMemoryError", 0,
+    "{"
+    "readonly message: string;"
+    "}"
+},
+{"GPUPipelineError", 0,
+    "{"
+    "readonly reason: \"internal\" | \"validation\";"
+    "readonly code: number;"
+    "readonly message: string;"
+    "readonly name: string;"
+    "readonly INDEX_SIZE_ERR: 1;"
+    "readonly DOMSTRING_SIZE_ERR: 2;"
+    "readonly HIERARCHY_REQUEST_ERR: 3;"
+    "readonly WRONG_DOCUMENT_ERR: 4;"
+    "readonly INVALID_CHARACTER_ERR: 5;"
+    "readonly NO_DATA_ALLOWED_ERR: 6;"
+    "readonly NO_MODIFICATION_ALLOWED_ERR: 7;"
+    "readonly NOT_FOUND_ERR: 8;"
+    "readonly NOT_SUPPORTED_ERR: 9;"
+    "readonly INUSE_ATTRIBUTE_ERR: 10;"
+    "readonly INVALID_STATE_ERR: 11;"
+    "readonly SYNTAX_ERR: 12;"
+    "readonly INVALID_MODIFICATION_ERR: 13;"
+    "readonly NAMESPACE_ERR: 14;"
+    "readonly INVALID_ACCESS_ERR: 15;"
+    "readonly VALIDATION_ERR: 16;"
+    "readonly TYPE_MISMATCH_ERR: 17;"
+    "readonly SECURITY_ERR: 18;"
+    "readonly NETWORK_ERR: 19;"
+    "readonly ABORT_ERR: 20;"
+    "readonly URL_MISMATCH_ERR: 21;"
+    "readonly QUOTA_EXCEEDED_ERR: 22;"
+    "readonly TIMEOUT_ERR: 23;"
+    "readonly INVALID_NODE_TYPE_ERR: 24;"
+    "readonly DATA_CLONE_ERR: 25;"
+    "cause?: unknown;"
+    "stack?: undefined | string;"
+    "}"
+},
+{"GPUPipelineLayout", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUQuerySet", 0,
+    "{"
+    "readonly count: number;"
+    "readonly type: \"occlusion\" | \"timestamp\";"
+    "destroy: () => void;"
+    "label: string;"
+    "}"
+},
+{"GPUQueue", 0,
+    "{"
+    "copyExternalImageToTexture: { (source: GPUCopyExternalImageSourceInfo, destination: GPUCopyExternalImageDestInfo, copySize: GPUExtent3D): void; (source: GPUCopyExternalImageSourceInfo, destination: GPUCopyExternalImageDestInfo, copySize: Iterable<number>): void; };"
+    "onSubmittedWorkDone: () => Promise<void>;"
+    "submit: { (commandBuffers: GPUCommandBuffer[]): void; (commandBuffers: Iterable<GPUCommandBuffer>): void; };"
+    "writeBuffer: (buffer: GPUBuffer, bufferOffset: number, data: AllowSharedBufferSource, dataOffset?: number | undefined, size?: number | undefined) => void;"
+    "writeTexture: { (destination: GPUTexelCopyTextureInfo, data: AllowSharedBufferSource, dataLayout: GPUTexelCopyBufferLayout, size: GPUExtent3D): void; (destination: GPUTexelCopyTextureInfo, data: AllowSharedBufferSource, dataLayout: GPUTexelCopyBufferLayout, size: Iterable<number>): void; };"
+    "label: string;"
+    "}"
+},
+{"GPURenderBundle", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPURenderBundleEncoder", 0,
+    "{"
+    "finish: (descriptor?: GPURenderBundleDescriptor | undefined) => GPURenderBundle;"
+    "setBindGroup: { (index: number, bindGroup: GPUBindGroup | null, dynamicOffsets?: number[] | undefined): void; (index: number, bindGroup: GPUBindGroup | null, dynamicOffsetsData: Uint32Array<ArrayBufferLike>, dynamicOffsetsDataStart: number, dynamicOffsetsDataLength: number): void; (index: number, bindGroup: GPUBindGroup | null, dynamicOffsets?: Iterable<number> | undefined): void; };"
+    "insertDebugMarker: (markerLabel: string) => void;"
+    "popDebugGroup: () => void;"
+    "pushDebugGroup: (groupLabel: string) => void;"
+    "label: string;"
+    "draw: (vertexCount: number, instanceCount?: number | undefined, firstVertex?: number | undefined, firstInstance?: number | undefined) => void;"
+    "drawIndexed: (indexCount: number, instanceCount?: number | undefined, firstIndex?: number | undefined, baseVertex?: number | undefined, firstInstance?: number | undefined) => void;"
+    "drawIndexedIndirect: (indirectBuffer: GPUBuffer, indirectOffset: number) => void;"
+    "drawIndirect: (indirectBuffer: GPUBuffer, indirectOffset: number) => void;"
+    "setIndexBuffer: (buffer: GPUBuffer, indexFormat: GPUIndexFormat, offset?: number | undefined, size?: number | undefined) => void;"
+    "setPipeline: (pipeline: GPURenderPipeline) => void;"
+    "setVertexBuffer: (slot: number, buffer: GPUBuffer | null, offset?: number | undefined, size?: number | undefined) => void;"
+    "}"
+},
+{"GPURenderPassEncoder", 0,
+    "{"
+    "beginOcclusionQuery: (queryIndex: number) => void;"
+    "end: () => void;"
+    "endOcclusionQuery: () => void;"
+    "executeBundles: { (bundles: GPURenderBundle[]): void; (bundles: Iterable<GPURenderBundle>): void; };"
+    "setBlendConstant: { (color: GPUColor): void; (color: Iterable<number>): void; };"
+    "setScissorRect: (x: number, y: number, width: number, height: number) => void;"
+    "setStencilReference: (reference: number) => void;"
+    "setViewport: (x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number) => void;"
+    "setBindGroup: { (index: number, bindGroup: GPUBindGroup | null, dynamicOffsets?: number[] | undefined): void; (index: number, bindGroup: GPUBindGroup | null, dynamicOffsetsData: Uint32Array<ArrayBufferLike>, dynamicOffsetsDataStart: number, dynamicOffsetsDataLength: number): void; (index: number, bindGroup: GPUBindGroup | null, dynamicOffsets?: Iterable<number> | undefined): void; };"
+    "insertDebugMarker: (markerLabel: string) => void;"
+    "popDebugGroup: () => void;"
+    "pushDebugGroup: (groupLabel: string) => void;"
+    "label: string;"
+    "draw: (vertexCount: number, instanceCount?: number | undefined, firstVertex?: number | undefined, firstInstance?: number | undefined) => void;"
+    "drawIndexed: (indexCount: number, instanceCount?: number | undefined, firstIndex?: number | undefined, baseVertex?: number | undefined, firstInstance?: number | undefined) => void;"
+    "drawIndexedIndirect: (indirectBuffer: GPUBuffer, indirectOffset: number) => void;"
+    "drawIndirect: (indirectBuffer: GPUBuffer, indirectOffset: number) => void;"
+    "setIndexBuffer: (buffer: GPUBuffer, indexFormat: GPUIndexFormat, offset?: number | undefined, size?: number | undefined) => void;"
+    "setPipeline: (pipeline: GPURenderPipeline) => void;"
+    "setVertexBuffer: (slot: number, buffer: GPUBuffer | null, offset?: number | undefined, size?: number | undefined) => void;"
+    "}"
+},
+{"GPURenderPipeline", 0,
+    "{"
+    "label: string;"
+    "getBindGroupLayout: (index: number) => GPUBindGroupLayout;"
+    "}"
+},
+{"GPUSampler", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUShaderModule", 0,
+    "{"
+    "getCompilationInfo: () => Promise<GPUCompilationInfo>;"
+    "label: string;"
+    "}"
+},
+{"GPUSupportedLimits", 0,
+    "{"
+    "readonly maxBindGroups: number;"
+    "readonly maxBindGroupsPlusVertexBuffers: number;"
+    "readonly maxBindingsPerBindGroup: number;"
+    "readonly maxBufferSize: number;"
+    "readonly maxColorAttachmentBytesPerSample: number;"
+    "readonly maxColorAttachments: number;"
+    "readonly maxComputeInvocationsPerWorkgroup: number;"
+    "readonly maxComputeWorkgroupSizeX: number;"
+    "readonly maxComputeWorkgroupSizeY: number;"
+    "readonly maxComputeWorkgroupSizeZ: number;"
+    "readonly maxComputeWorkgroupStorageSize: number;"
+    "readonly maxComputeWorkgroupsPerDimension: number;"
+    "readonly maxDynamicStorageBuffersPerPipelineLayout: number;"
+    "readonly maxDynamicUniformBuffersPerPipelineLayout: number;"
+    "readonly maxInterStageShaderVariables: number;"
+    "readonly maxSampledTexturesPerShaderStage: number;"
+    "readonly maxSamplersPerShaderStage: number;"
+    "readonly maxStorageBufferBindingSize: number;"
+    "readonly maxStorageBuffersPerShaderStage: number;"
+    "readonly maxStorageTexturesPerShaderStage: number;"
+    "readonly maxTextureArrayLayers: number;"
+    "readonly maxTextureDimension1D: number;"
+    "readonly maxTextureDimension2D: number;"
+    "readonly maxTextureDimension3D: number;"
+    "readonly maxUniformBufferBindingSize: number;"
+    "readonly maxUniformBuffersPerShaderStage: number;"
+    "readonly maxVertexAttributes: number;"
+    "readonly maxVertexBufferArrayStride: number;"
+    "readonly maxVertexBuffers: number;"
+    "readonly minStorageBufferOffsetAlignment: number;"
+    "readonly minUniformBufferOffsetAlignment: number;"
+    "}"
+},
+{"GPUTexture", 0,
+    "{"
+    "readonly depthOrArrayLayers: number;"
+    "readonly dimension: \"1d\" | \"2d\" | \"3d\";"
+    "readonly format: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
+    "readonly height: number;"
+    "readonly mipLevelCount: number;"
+    "readonly sampleCount: number;"
+    "readonly usage: number;"
+    "readonly width: number;"
+    "createView: (descriptor?: GPUTextureViewDescriptor | undefined) => GPUTextureView;"
+    "destroy: () => void;"
+    "label: string;"
+    "}"
+},
+{"GPUTextureView", 0,
+    "{"
+    "label: string;"
+    "}"
+},
+{"GPUValidationError", 0,
+    "{"
+    "readonly message: string;"
     "}"
 },
 {"AacEncoderConfig", 0,
@@ -5867,21 +6251,64 @@
     "navigationUI?: \"auto\" | \"hide\" | \"show\";"
     "}"
 },
-{"GPUBlendComponent", 0,
+{"GPUBindGroupDescriptor", LIBRARY_ALIAS,
+    "{"
+    "entries: GPUBindGroupEntry[];"
+    "layout: GPUBindGroupLayout;"
+    "label?: string;"
+    "}"
+},
+{"GPUBindGroupEntry", LIBRARY_ALIAS,
+    "{"
+    "binding: number;"
+    "resource: GPUBindingResource;"
+    "}"
+},
+{"GPUBindGroupLayoutDescriptor", LIBRARY_ALIAS,
+    "{"
+    "entries: GPUBindGroupLayoutEntry[];"
+    "label?: string;"
+    "}"
+},
+{"GPUBindGroupLayoutEntry", LIBRARY_ALIAS,
+    "{"
+    "binding: number;"
+    "buffer?: GPUBufferBindingLayout;"
+    "externalTexture?: GPUExternalTextureBindingLayout;"
+    "sampler?: GPUSamplerBindingLayout;"
+    "storageTexture?: GPUStorageTextureBindingLayout;"
+    "texture?: GPUTextureBindingLayout;"
+    "visibility: number;"
+    "}"
+},
+{"GPUBlendComponent", LIBRARY_ALIAS,
     "{"
     "dstFactor?: \"constant\" | \"dst\" | \"dst-alpha\" | \"one\" | \"one-minus-constant\" | \"one-minus-dst\" | \"one-minus-dst-alpha\" | \"one-minus-src\" | \"one-minus-src-alpha\" | \"src\" | \"src-alpha\" | \"src-alpha-saturated\" | \"zero\";"
     "operation?: \"max\" | \"add\" | \"min\" | \"reverse-subtract\" | \"subtract\";"
     "srcFactor?: \"constant\" | \"dst\" | \"dst-alpha\" | \"one\" | \"one-minus-constant\" | \"one-minus-dst\" | \"one-minus-dst-alpha\" | \"one-minus-src\" | \"one-minus-src-alpha\" | \"src\" | \"src-alpha\" | \"src-alpha-saturated\" | \"zero\";"
     "}"
 },
-{"GPUBufferBindingLayout", 0,
+{"GPUBlendState", LIBRARY_ALIAS,
+    "{"
+    "alpha: GPUBlendComponent;"
+    "color: GPUBlendComponent;"
+    "}"
+},
+{"GPUBufferBinding", LIBRARY_ALIAS,
+    "{"
+    "buffer: GPUBuffer;"
+    "offset?: number;"
+    "size?: number;"
+    "}"
+},
+{"GPUBufferBindingLayout", LIBRARY_ALIAS,
     "{"
     "hasDynamicOffset?: boolean;"
     "minBindingSize?: number;"
     "type?: \"read-only-storage\" | \"storage\" | \"uniform\";"
     "}"
 },
-{"GPUBufferDescriptor", 0,
+{"GPUBufferDescriptor", LIBRARY_ALIAS,
     "{"
     "mappedAtCreation?: boolean;"
     "size: number;"
@@ -5889,12 +6316,23 @@
     "label?: string;"
     "}"
 },
-{"GPUCanvasToneMapping", 0,
+{"GPUCanvasConfiguration", LIBRARY_ALIAS,
+    "{"
+    "alphaMode?: \"opaque\" | \"premultiplied\";"
+    "colorSpace?: \"display-p3\" | \"srgb\";"
+    "device: GPUDevice;"
+    "format: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
+    "toneMapping?: GPUCanvasToneMapping;"
+    "usage?: number;"
+    "viewFormats?: (\"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\")[];"
+    "}"
+},
+{"GPUCanvasToneMapping", LIBRARY_ALIAS,
     "{"
     "mode?: \"extended\" | \"standard\";"
     "}"
 },
-{"GPUColorDict", 0,
+{"GPUColorDict", LIBRARY_ALIAS,
     "{"
     "a: number;"
     "b: number;"
@@ -5902,54 +6340,151 @@
     "r: number;"
     "}"
 },
-{"GPUCommandBufferDescriptor", 0,
+{"GPUColorTargetState", LIBRARY_ALIAS,
+    "{"
+    "blend?: GPUBlendState;"
+    "format: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
+    "writeMask?: number;"
+    "}"
+},
+{"GPUCommandBufferDescriptor", LIBRARY_ALIAS,
     "{"
     "label?: string;"
     "}"
 },
-{"GPUCommandEncoderDescriptor", 0,
+{"GPUCommandEncoderDescriptor", LIBRARY_ALIAS,
     "{"
     "label?: string;"
     "}"
 },
-{"GPUExtent3DDict", 0,
+{"GPUComputePassDescriptor", LIBRARY_ALIAS,
+    "{"
+    "timestampWrites?: GPUComputePassTimestampWrites;"
+    "label?: string;"
+    "}"
+},
+{"GPUComputePassTimestampWrites", LIBRARY_ALIAS,
+    "{"
+    "beginningOfPassWriteIndex?: number;"
+    "endOfPassWriteIndex?: number;"
+    "querySet: GPUQuerySet;"
+    "}"
+},
+{"GPUComputePipelineDescriptor", LIBRARY_ALIAS,
+    "{"
+    "compute: GPUProgrammableStage;"
+    "layout: GPUPipelineLayout | GPUAutoLayoutMode;"
+    "label?: string;"
+    "}"
+},
+{"GPUCopyExternalImageDestInfo", LIBRARY_ALIAS,
+    "{"
+    "colorSpace?: \"display-p3\" | \"srgb\";"
+    "premultipliedAlpha?: boolean;"
+    "aspect?: \"all\" | \"depth-only\" | \"stencil-only\";"
+    "mipLevel?: number;"
+    "origin?: GPUOrigin3D;"
+    "texture: GPUTexture;"
+    "}"
+},
+{"GPUCopyExternalImageSourceInfo", LIBRARY_ALIAS,
+    "{"
+    "flipY?: boolean;"
+    "origin?: GPUOrigin2D;"
+    "source: GPUCopyExternalImageSource;"
+    "}"
+},
+{"GPUDepthStencilState", LIBRARY_ALIAS,
+    "{"
+    "depthBias?: number;"
+    "depthBiasClamp?: number;"
+    "depthBiasSlopeScale?: number;"
+    "depthCompare?: \"always\" | \"equal\" | \"greater\" | \"greater-equal\" | \"less\" | \"less-equal\" | \"never\" | \"not-equal\";"
+    "depthWriteEnabled?: boolean;"
+    "format: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
+    "stencilBack?: GPUStencilFaceState;"
+    "stencilFront?: GPUStencilFaceState;"
+    "stencilReadMask?: number;"
+    "stencilWriteMask?: number;"
+    "}"
+},
+{"GPUDeviceDescriptor", LIBRARY_ALIAS,
+    "{"
+    "defaultQueue?: GPUQueueDescriptor;"
+    "requiredFeatures?: (\"depth32float-stencil8\" | \"bgra8unorm-storage\" | \"clip-distances\" | \"core-features-and-limits\" | \"depth-clip-control\" | \"dual-source-blending\" | \"float32-blendable\" | \"float32-filterable\" | \"indirect-first-instance\" | \"primitive-index\" | \"rg11b10ufloat-renderable\" | \"shader-f16\" | \"subgroups\" | \"texture-compression-astc\" | \"texture-compression-astc-sliced-3d\" | \"texture-compression-bc\" | \"texture-compression-bc-sliced-3d\" | \"texture-compression-etc2\" | \"texture-formats-tier1\" | \"timestamp-query\")[];"
+    "requiredLimits?: Record<string, GPUSize64 | undefined>;"
+    "label?: string;"
+    "}"
+},
+{"GPUExtent3DDict", LIBRARY_ALIAS,
     "{"
     "depthOrArrayLayers?: number;"
     "height?: number;"
     "width: number;"
     "}"
 },
-{"GPUMultisampleState", 0,
+{"GPUExternalTextureBindingLayout", LIBRARY_ALIAS,
+    "{"
+    "}"
+},
+{"GPUExternalTextureDescriptor", LIBRARY_ALIAS,
+    "{"
+    "colorSpace?: \"display-p3\" | \"srgb\";"
+    "source: HTMLVideoElement | VideoFrame;"
+    "label?: string;"
+    "}"
+},
+{"GPUFragmentState", LIBRARY_ALIAS,
+    "{"
+    "targets: (GPUColorTargetState | null)[];"
+    "constants?: Record<string, GPUPipelineConstantValue>;"
+    "entryPoint?: string;"
+    "module: GPUShaderModule;"
+    "}"
+},
+{"GPUMultisampleState", LIBRARY_ALIAS,
     "{"
     "alphaToCoverageEnabled?: boolean;"
     "count?: number;"
     "mask?: number;"
     "}"
 },
-{"GPUObjectDescriptorBase", 0,
+{"GPUObjectDescriptorBase", LIBRARY_ALIAS,
     "{"
     "label?: string;"
     "}"
 },
-{"GPUOrigin2DDict", 0,
+{"GPUOrigin2DDict", LIBRARY_ALIAS,
     "{"
     "x?: number;"
     "y?: number;"
     "}"
 },
-{"GPUOrigin3DDict", 0,
+{"GPUOrigin3DDict", LIBRARY_ALIAS,
     "{"
     "x?: number;"
     "y?: number;"
     "z?: number;"
     "}"
 },
-{"GPUPipelineErrorInit", 0,
+{"GPUPipelineDescriptorBase", LIBRARY_ALIAS,
+    "{"
+    "layout: GPUPipelineLayout | GPUAutoLayoutMode;"
+    "label?: string;"
+    "}"
+},
+{"GPUPipelineErrorInit", LIBRARY_ALIAS,
     "{"
     "reason: \"internal\" | \"validation\";"
     "}"
 },
-{"GPUPrimitiveState", 0,
+{"GPUPipelineLayoutDescriptor", LIBRARY_ALIAS,
+    "{"
+    "bindGroupLayouts: (GPUBindGroupLayout | null)[];"
+    "label?: string;"
+    "}"
+},
+{"GPUPrimitiveState", LIBRARY_ALIAS,
     "{"
     "cullMode?: \"none\" | \"back\" | \"front\";"
     "frontFace?: \"ccw\" | \"cw\";"
@@ -5958,24 +6493,31 @@
     "unclippedDepth?: boolean;"
     "}"
 },
-{"GPUQuerySetDescriptor", 0,
+{"GPUProgrammableStage", LIBRARY_ALIAS,
+    "{"
+    "constants?: Record<string, GPUPipelineConstantValue>;"
+    "entryPoint?: string;"
+    "module: GPUShaderModule;"
+    "}"
+},
+{"GPUQuerySetDescriptor", LIBRARY_ALIAS,
     "{"
     "count: number;"
     "type: \"occlusion\" | \"timestamp\";"
     "label?: string;"
     "}"
 },
-{"GPUQueueDescriptor", 0,
+{"GPUQueueDescriptor", LIBRARY_ALIAS,
     "{"
     "label?: string;"
     "}"
 },
-{"GPURenderBundleDescriptor", 0,
+{"GPURenderBundleDescriptor", LIBRARY_ALIAS,
     "{"
     "label?: string;"
     "}"
 },
-{"GPURenderBundleEncoderDescriptor", 0,
+{"GPURenderBundleEncoderDescriptor", LIBRARY_ALIAS,
     "{"
     "depthReadOnly?: boolean;"
     "stencilReadOnly?: boolean;"
@@ -5985,7 +6527,40 @@
     "label?: string;"
     "}"
 },
-{"GPURenderPassLayout", 0,
+{"GPURenderPassColorAttachment", LIBRARY_ALIAS,
+    "{"
+    "clearValue?: GPUColor;"
+    "depthSlice?: number;"
+    "loadOp: \"clear\" | \"load\";"
+    "resolveTarget?: GPUTexture | GPUTextureView;"
+    "storeOp: \"discard\" | \"store\";"
+    "view: GPUTexture | GPUTextureView;"
+    "}"
+},
+{"GPURenderPassDepthStencilAttachment", LIBRARY_ALIAS,
+    "{"
+    "depthClearValue?: number;"
+    "depthLoadOp?: \"clear\" | \"load\";"
+    "depthReadOnly?: boolean;"
+    "depthStoreOp?: \"discard\" | \"store\";"
+    "stencilClearValue?: number;"
+    "stencilLoadOp?: \"clear\" | \"load\";"
+    "stencilReadOnly?: boolean;"
+    "stencilStoreOp?: \"discard\" | \"store\";"
+    "view: GPUTexture | GPUTextureView;"
+    "}"
+},
+{"GPURenderPassDescriptor", LIBRARY_ALIAS,
+    "{"
+    "colorAttachments: (GPURenderPassColorAttachment | null)[];"
+    "depthStencilAttachment?: GPURenderPassDepthStencilAttachment;"
+    "maxDrawCount?: number;"
+    "occlusionQuerySet?: GPUQuerySet;"
+    "timestampWrites?: GPURenderPassTimestampWrites;"
+    "label?: string;"
+    "}"
+},
+{"GPURenderPassLayout", LIBRARY_ALIAS,
     "{"
     "colorFormats: (null | \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\")[];"
     "depthStencilFormat?: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
@@ -5993,18 +6568,36 @@
     "label?: string;"
     "}"
 },
-{"GPURequestAdapterOptions", 0,
+{"GPURenderPassTimestampWrites", LIBRARY_ALIAS,
+    "{"
+    "beginningOfPassWriteIndex?: number;"
+    "endOfPassWriteIndex?: number;"
+    "querySet: GPUQuerySet;"
+    "}"
+},
+{"GPURenderPipelineDescriptor", LIBRARY_ALIAS,
+    "{"
+    "depthStencil?: GPUDepthStencilState;"
+    "fragment?: GPUFragmentState;"
+    "multisample?: GPUMultisampleState;"
+    "primitive?: GPUPrimitiveState;"
+    "vertex: GPUVertexState;"
+    "layout: GPUPipelineLayout | GPUAutoLayoutMode;"
+    "label?: string;"
+    "}"
+},
+{"GPURequestAdapterOptions", LIBRARY_ALIAS,
     "{"
     "forceFallbackAdapter?: boolean;"
     "powerPreference?: \"high-performance\" | \"low-power\";"
     "}"
 },
-{"GPUSamplerBindingLayout", 0,
+{"GPUSamplerBindingLayout", LIBRARY_ALIAS,
     "{"
     "type?: \"comparison\" | \"filtering\" | \"non-filtering\";"
     "}"
 },
-{"GPUSamplerDescriptor", 0,
+{"GPUSamplerDescriptor", LIBRARY_ALIAS,
     "{"
     "addressModeU?: \"clamp-to-edge\" | \"mirror-repeat\" | \"repeat\";"
     "addressModeV?: \"clamp-to-edge\" | \"mirror-repeat\" | \"repeat\";"
@@ -6019,13 +6612,13 @@
     "label?: string;"
     "}"
 },
-{"GPUShaderModuleDescriptor", 0,
+{"GPUShaderModuleDescriptor", LIBRARY_ALIAS,
     "{"
     "code: string;"
     "label?: string;"
     "}"
 },
-{"GPUStencilFaceState", 0,
+{"GPUStencilFaceState", LIBRARY_ALIAS,
     "{"
     "compare?: \"always\" | \"equal\" | \"greater\" | \"greater-equal\" | \"less\" | \"less-equal\" | \"never\" | \"not-equal\";"
     "depthFailOp?: \"replace\" | \"zero\" | \"decrement-clamp\" | \"decrement-wrap\" | \"increment-clamp\" | \"increment-wrap\" | \"invert\" | \"keep\";"
@@ -6033,41 +6626,69 @@
     "passOp?: \"replace\" | \"zero\" | \"decrement-clamp\" | \"decrement-wrap\" | \"increment-clamp\" | \"increment-wrap\" | \"invert\" | \"keep\";"
     "}"
 },
-{"GPUStorageTextureBindingLayout", 0,
+{"GPUStorageTextureBindingLayout", LIBRARY_ALIAS,
     "{"
     "access?: \"read-only\" | \"read-write\" | \"write-only\";"
     "format: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
-    "viewDimension?: \"1d\" | \"2d\" | \"2d-array\" | \"3d\" | \"cube\" | \"cube-array\";"
+    "viewDimension?: \"1d\" | \"2d\" | \"3d\" | \"2d-array\" | \"cube\" | \"cube-array\";"
     "}"
 },
-{"GPUTexelCopyBufferLayout", 0,
+{"GPUTexelCopyBufferInfo", LIBRARY_ALIAS,
+    "{"
+    "buffer: GPUBuffer;"
+    "bytesPerRow?: number;"
+    "offset?: number;"
+    "rowsPerImage?: number;"
+    "}"
+},
+{"GPUTexelCopyBufferLayout", LIBRARY_ALIAS,
     "{"
     "bytesPerRow?: number;"
     "offset?: number;"
     "rowsPerImage?: number;"
     "}"
 },
-{"GPUTextureBindingLayout", 0,
+{"GPUTexelCopyTextureInfo", LIBRARY_ALIAS,
+    "{"
+    "aspect?: \"all\" | \"depth-only\" | \"stencil-only\";"
+    "mipLevel?: number;"
+    "origin?: GPUOrigin3D;"
+    "texture: GPUTexture;"
+    "}"
+},
+{"GPUTextureBindingLayout", LIBRARY_ALIAS,
     "{"
     "multisampled?: boolean;"
     "sampleType?: \"depth\" | \"float\" | \"sint\" | \"uint\" | \"unfilterable-float\";"
-    "viewDimension?: \"1d\" | \"2d\" | \"2d-array\" | \"3d\" | \"cube\" | \"cube-array\";"
+    "viewDimension?: \"1d\" | \"2d\" | \"3d\" | \"2d-array\" | \"cube\" | \"cube-array\";"
     "}"
 },
-{"GPUTextureViewDescriptor", 0,
+{"GPUTextureDescriptor", LIBRARY_ALIAS,
+    "{"
+    "dimension?: \"1d\" | \"2d\" | \"3d\";"
+    "format: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
+    "mipLevelCount?: number;"
+    "sampleCount?: number;"
+    "size: GPUExtent3D;"
+    "usage: number;"
+    "viewFormats?: (\"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\")[];"
+    "label?: string;"
+    "}"
+},
+{"GPUTextureViewDescriptor", LIBRARY_ALIAS,
     "{"
     "arrayLayerCount?: number;"
     "aspect?: \"all\" | \"depth-only\" | \"stencil-only\";"
     "baseArrayLayer?: number;"
     "baseMipLevel?: number;"
-    "dimension?: \"1d\" | \"2d\" | \"2d-array\" | \"3d\" | \"cube\" | \"cube-array\";"
+    "dimension?: \"1d\" | \"2d\" | \"3d\" | \"2d-array\" | \"cube\" | \"cube-array\";"
     "format?: \"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\";"
     "mipLevelCount?: number;"
     "usage?: number;"
     "label?: string;"
     "}"
 },
-{"GPUUncapturedErrorEventInit", 0,
+{"GPUUncapturedErrorEventInit", LIBRARY_ALIAS,
     "{"
     "error: GPUError;"
     "bubbles?: boolean;"
@@ -6075,11 +6696,26 @@
     "composed?: boolean;"
     "}"
 },
-{"GPUVertexAttribute", 0,
+{"GPUVertexAttribute", LIBRARY_ALIAS,
     "{"
     "format: \"uint16\" | \"uint32\" | \"float16\" | \"float16x2\" | \"float16x4\" | \"float32\" | \"float32x2\" | \"float32x3\" | \"float32x4\" | \"sint16\" | \"sint16x2\" | \"sint16x4\" | \"sint32\" | \"sint32x2\" | \"sint32x3\" | \"sint32x4\" | \"sint8\" | \"sint8x2\" | \"sint8x4\" | \"snorm16\" | \"snorm16x2\" | \"snorm16x4\" | \"snorm8\" | \"snorm8x2\" | \"snorm8x4\" | \"uint16x2\" | \"uint16x4\" | \"uint32x2\" | \"uint32x3\" | \"uint32x4\" | \"uint8\" | \"uint8x2\" | \"uint8x4\" | \"unorm10-10-10-2\" | \"unorm16\" | \"unorm16x2\" | \"unorm16x4\" | \"unorm8\" | \"unorm8x2\" | \"unorm8x4\" | \"unorm8x4-bgra\";"
     "offset: number;"
     "shaderLocation: number;"
+    "}"
+},
+{"GPUVertexBufferLayout", LIBRARY_ALIAS,
+    "{"
+    "arrayStride: number;"
+    "attributes: GPUVertexAttribute[];"
+    "stepMode?: \"instance\" | \"vertex\";"
+    "}"
+},
+{"GPUVertexState", LIBRARY_ALIAS,
+    "{"
+    "buffers?: (GPUVertexBufferLayout | null)[];"
+    "constants?: Record<string, GPUPipelineConstantValue>;"
+    "entryPoint?: string;"
+    "module: GPUShaderModule;"
     "}"
 },
 {"GainOptions", 0,
@@ -7419,7 +8055,7 @@
     "bytesReceived?: number;"
     "bytesSent?: number;"
     "dtlsCipher?: string;"
-    "dtlsRole?: \"client\" | \"server\" | \"unknown\";"
+    "dtlsRole?: \"unknown\" | \"client\" | \"server\";"
     "dtlsState: \"failed\" | \"closed\" | \"connected\" | \"connecting\" | \"new\";"
     "iceLocalUsernameFragment?: string;"
     "iceRole?: \"unknown\" | \"controlled\" | \"controlling\";"
@@ -8071,7 +8707,7 @@
     "wordSpacing: string;"
     "}"
 },
-{"GPUObjectBase", 0,
+{"GPUObjectBase", LIBRARY_ALIAS,
     "{"
     "label: string;"
     "}"
@@ -8087,7 +8723,33 @@
 {"ConstrainULong", 0, "number | ConstrainULongRange"},
 {"DOMHighResTimeStamp", 0, "number"},
 {"EventListenerOrEventListenerObject", 0, "EventListener | EventListenerObject"},
+{"GPUBindingResource", 0, "GPUSampler | GPUTexture | GPUTextureView | GPUBuffer | GPUBufferBinding | GPUExternalTexture"},
+{"GPUBufferDynamicOffset", 0, "number"},
+{"GPUBufferUsageFlags", 0, "number"},
+{"GPUColor", 0, "number[] | GPUColorDict"},
+{"GPUColorWriteFlags", 0, "number"},
+{"GPUCopyExternalImageSource", 0, "ImageBitmap | ImageData | HTMLImageElement | HTMLVideoElement | VideoFrame | HTMLCanvasElement | OffscreenCanvas"},
+{"GPUDepthBias", 0, "number"},
+{"GPUExtent3D", 0, "GPUIntegerCoordinate[] | GPUExtent3DDict"},
+{"GPUFlagsConstant", 0, "number"},
+{"GPUIndex32", 0, "number"},
+{"GPUIntegerCoordinate", 0, "number"},
+{"GPUIntegerCoordinateOut", 0, "number"},
+{"GPUMapModeFlags", 0, "number"},
+{"GPUOrigin2D", 0, "GPUIntegerCoordinate[] | GPUOrigin2DDict"},
+{"GPUOrigin3D", 0, "GPUIntegerCoordinate[] | GPUOrigin3DDict"},
+{"GPUPipelineConstantValue", 0, "number"},
+{"GPUSampleMask", 0, "number"},
+{"GPUShaderStageFlags", 0, "number"},
+{"GPUSignedOffset32", 0, "number"},
+{"GPUSize32", 0, "number"},
+{"GPUSize32Out", 0, "number"},
+{"GPUSize64", 0, "number"},
+{"GPUSize64Out", 0, "number"},
+{"GPUStencilValue", 0, "number"},
+{"GPUTextureUsageFlags", 0, "number"},
 {"IDBValidKey", LIBRARY_ALIAS, "number | string | Date | BufferSource | IDBValidKey[]"},
+{"ImageDataArray", 0, "Uint8ClampedArray<ArrayBuffer>"},
 {"MutationRecordType", 0, "\"attributes\" | \"characterData\" | \"childList\""},
 {"RTCRtpReceiverTransform", 0, "RTCRtpScriptTransform"},
 {"RTCRtpSenderTransform", 0, "RTCRtpScriptTransform"},
@@ -8155,10 +8817,11 @@
 {"FillLightMode", 0, "\"auto\" | \"flash\" | \"off\""},
 {"FillMode", 0, "\"auto\" | \"backwards\" | \"both\" | \"forwards\" | \"none\""},
 {"FontDisplay", 0, "\"auto\" | \"optional\" | \"block\" | \"fallback\" | \"swap\""},
-{"FontFaceLoadStatus", 0, "\"loading\" | \"error\" | \"loaded\" | \"unloaded\""},
+{"FontFaceLoadStatus", 0, "\"error\" | \"loading\" | \"loaded\" | \"unloaded\""},
 {"FontFaceSetLoadStatus", 0, "\"loading\" | \"loaded\""},
 {"FullscreenNavigationUI", 0, "\"auto\" | \"hide\" | \"show\""},
 {"GPUAddressMode", 0, "\"clamp-to-edge\" | \"mirror-repeat\" | \"repeat\""},
+{"GPUAutoLayoutMode", 0, "\"auto\""},
 {"GPUBlendFactor", 0, "\"constant\" | \"dst\" | \"dst-alpha\" | \"one\" | \"one-minus-constant\" | \"one-minus-dst\" | \"one-minus-dst-alpha\" | \"one-minus-src\" | \"one-minus-src-alpha\" | \"src\" | \"src-alpha\" | \"src-alpha-saturated\" | \"zero\""},
 {"GPUBlendOperation", 0, "\"max\" | \"add\" | \"min\" | \"reverse-subtract\" | \"subtract\""},
 {"GPUBufferBindingType", 0, "\"read-only-storage\" | \"storage\" | \"uniform\""},
@@ -8168,8 +8831,8 @@
 {"GPUCompareFunction", 0, "\"always\" | \"equal\" | \"greater\" | \"greater-equal\" | \"less\" | \"less-equal\" | \"never\" | \"not-equal\""},
 {"GPUCompilationMessageType", 0, "\"error\" | \"info\" | \"warning\""},
 {"GPUCullMode", 0, "\"none\" | \"back\" | \"front\""},
-{"GPUDeviceLostReason", 0, "\"unknown\" | \"destroyed\""},
-{"GPUErrorFilter", 0, "\"internal\" | \"validation\" | \"out-of-memory\""},
+{"GPUDeviceLostReason", 0, "\"destroyed\" | \"unknown\""},
+{"GPUErrorFilter", 0, "\"internal\" | \"out-of-memory\" | \"validation\""},
 {"GPUFeatureName", 0, "\"depth32float-stencil8\" | \"bgra8unorm-storage\" | \"clip-distances\" | \"core-features-and-limits\" | \"depth-clip-control\" | \"dual-source-blending\" | \"float32-blendable\" | \"float32-filterable\" | \"indirect-first-instance\" | \"primitive-index\" | \"rg11b10ufloat-renderable\" | \"shader-f16\" | \"subgroups\" | \"texture-compression-astc\" | \"texture-compression-astc-sliced-3d\" | \"texture-compression-bc\" | \"texture-compression-bc-sliced-3d\" | \"texture-compression-etc2\" | \"texture-formats-tier1\" | \"timestamp-query\""},
 {"GPUFilterMode", 0, "\"linear\" | \"nearest\""},
 {"GPUFrontFace", 0, "\"ccw\" | \"cw\""},
@@ -8188,7 +8851,7 @@
 {"GPUTextureDimension", 0, "\"1d\" | \"2d\" | \"3d\""},
 {"GPUTextureFormat", 0, "\"astc-10x10-unorm\" | \"astc-10x10-unorm-srgb\" | \"astc-10x5-unorm\" | \"astc-10x5-unorm-srgb\" | \"astc-10x6-unorm\" | \"astc-10x6-unorm-srgb\" | \"astc-10x8-unorm\" | \"astc-10x8-unorm-srgb\" | \"astc-12x10-unorm\" | \"astc-12x10-unorm-srgb\" | \"astc-12x12-unorm\" | \"astc-12x12-unorm-srgb\" | \"astc-4x4-unorm\" | \"astc-4x4-unorm-srgb\" | \"astc-5x4-unorm\" | \"astc-5x4-unorm-srgb\" | \"astc-5x5-unorm\" | \"astc-5x5-unorm-srgb\" | \"astc-6x5-unorm\" | \"astc-6x5-unorm-srgb\" | \"astc-6x6-unorm\" | \"astc-6x6-unorm-srgb\" | \"astc-8x5-unorm\" | \"astc-8x5-unorm-srgb\" | \"astc-8x6-unorm\" | \"astc-8x6-unorm-srgb\" | \"astc-8x8-unorm\" | \"astc-8x8-unorm-srgb\" | \"bc1-rgba-unorm\" | \"bc1-rgba-unorm-srgb\" | \"bc2-rgba-unorm\" | \"bc2-rgba-unorm-srgb\" | \"bc3-rgba-unorm\" | \"bc3-rgba-unorm-srgb\" | \"bc4-r-snorm\" | \"bc4-r-unorm\" | \"bc5-rg-snorm\" | \"bc5-rg-unorm\" | \"bc6h-rgb-float\" | \"bc6h-rgb-ufloat\" | \"bc7-rgba-unorm\" | \"bc7-rgba-unorm-srgb\" | \"bgra8unorm\" | \"bgra8unorm-srgb\" | \"depth16unorm\" | \"depth24plus\" | \"depth24plus-stencil8\" | \"depth32float\" | \"depth32float-stencil8\" | \"eac-r11snorm\" | \"eac-r11unorm\" | \"eac-rg11snorm\" | \"eac-rg11unorm\" | \"etc2-rgb8a1unorm\" | \"etc2-rgb8a1unorm-srgb\" | \"etc2-rgb8unorm\" | \"etc2-rgb8unorm-srgb\" | \"etc2-rgba8unorm\" | \"etc2-rgba8unorm-srgb\" | \"r16float\" | \"r16sint\" | \"r16snorm\" | \"r16uint\" | \"r16unorm\" | \"r32float\" | \"r32sint\" | \"r32uint\" | \"r8sint\" | \"r8snorm\" | \"r8uint\" | \"r8unorm\" | \"rg11b10ufloat\" | \"rg16float\" | \"rg16sint\" | \"rg16snorm\" | \"rg16uint\" | \"rg16unorm\" | \"rg32float\" | \"rg32sint\" | \"rg32uint\" | \"rg8sint\" | \"rg8snorm\" | \"rg8uint\" | \"rg8unorm\" | \"rgb10a2uint\" | \"rgb10a2unorm\" | \"rgb9e5ufloat\" | \"rgba16float\" | \"rgba16sint\" | \"rgba16snorm\" | \"rgba16uint\" | \"rgba16unorm\" | \"rgba32float\" | \"rgba32sint\" | \"rgba32uint\" | \"rgba8sint\" | \"rgba8snorm\" | \"rgba8uint\" | \"rgba8unorm\" | \"rgba8unorm-srgb\" | \"stencil8\""},
 {"GPUTextureSampleType", 0, "\"depth\" | \"float\" | \"sint\" | \"uint\" | \"unfilterable-float\""},
-{"GPUTextureViewDimension", 0, "\"1d\" | \"2d\" | \"2d-array\" | \"3d\" | \"cube\" | \"cube-array\""},
+{"GPUTextureViewDimension", 0, "\"1d\" | \"2d\" | \"3d\" | \"2d-array\" | \"cube\" | \"cube-array\""},
 {"GPUVertexFormat", 0, "\"uint16\" | \"uint32\" | \"float16\" | \"float16x2\" | \"float16x4\" | \"float32\" | \"float32x2\" | \"float32x3\" | \"float32x4\" | \"sint16\" | \"sint16x2\" | \"sint16x4\" | \"sint32\" | \"sint32x2\" | \"sint32x3\" | \"sint32x4\" | \"sint8\" | \"sint8x2\" | \"sint8x4\" | \"snorm16\" | \"snorm16x2\" | \"snorm16x4\" | \"snorm8\" | \"snorm8x2\" | \"snorm8x4\" | \"uint16x2\" | \"uint16x4\" | \"uint32x2\" | \"uint32x3\" | \"uint32x4\" | \"uint8\" | \"uint8x2\" | \"uint8x4\" | \"unorm10-10-10-2\" | \"unorm16\" | \"unorm16x2\" | \"unorm16x4\" | \"unorm8\" | \"unorm8x2\" | \"unorm8x4\" | \"unorm8x4-bgra\""},
 {"GPUVertexStepMode", 0, "\"instance\" | \"vertex\""},
 {"GamepadHapticEffectType", 0, "\"dual-rumble\" | \"trigger-rumble\""},
@@ -8214,7 +8877,7 @@
 {"LineAlignSetting", 0, "\"center\" | \"end\" | \"start\""},
 {"LockMode", 0, "\"exclusive\" | \"shared\""},
 {"LoginStatus", 0, "\"logged-in\" | \"logged-out\""},
-{"MIDIPortConnectionState", 0, "\"closed\" | \"open\" | \"pending\""},
+{"MIDIPortConnectionState", 0, "\"pending\" | \"closed\" | \"open\""},
 {"MIDIPortDeviceState", 0, "\"connected\" | \"disconnected\""},
 {"MIDIPortType", 0, "\"input\" | \"output\""},
 {"MediaDecodingType", 0, "\"webrtc\" | \"media-source\" | \"file\""},
@@ -8255,7 +8918,7 @@
 {"RTCBundlePolicy", 0, "\"balanced\" | \"max-bundle\" | \"max-compat\""},
 {"RTCDataChannelState", 0, "\"closed\" | \"connecting\" | \"open\" | \"closing\""},
 {"RTCDegradationPreference", 0, "\"balanced\" | \"maintain-framerate\" | \"maintain-resolution\""},
-{"RTCDtlsRole", 0, "\"client\" | \"server\" | \"unknown\""},
+{"RTCDtlsRole", 0, "\"unknown\" | \"client\" | \"server\""},
 {"RTCDtlsTransportState", 0, "\"failed\" | \"closed\" | \"connected\" | \"connecting\" | \"new\""},
 {"RTCErrorDetailType", 0, "\"data-channel-failure\" | \"dtls-failure\" | \"fingerprint-failure\" | \"hardware-encoder-error\" | \"hardware-encoder-not-available\" | \"sctp-failure\" | \"sdp-syntax-error\""},
 {"RTCIceCandidateType", 0, "\"host\" | \"prflx\" | \"relay\" | \"srflx\""},
@@ -8287,11 +8950,11 @@
 {"RequestDestination", 0, "\"\" | \"object\" | \"report\" | \"sharedworker\" | \"worker\" | \"image\" | \"script\" | \"style\" | \"audio\" | \"embed\" | \"iframe\" | \"track\" | \"video\" | \"audioworklet\" | \"document\" | \"font\" | \"frame\" | \"manifest\" | \"paintworklet\" | \"xslt\""},
 {"RequestMode", 0, "\"same-origin\" | \"navigate\" | \"cors\" | \"no-cors\""},
 {"RequestPriority", 0, "\"auto\" | \"high\" | \"low\""},
-{"RequestRedirect", 0, "\"manual\" | \"error\" | \"follow\""},
+{"RequestRedirect", 0, "\"error\" | \"manual\" | \"follow\""},
 {"ResidentKeyRequirement", 0, "\"discouraged\" | \"preferred\" | \"required\""},
 {"ResizeObserverBoxOptions", 0, "\"border-box\" | \"content-box\" | \"device-pixel-content-box\""},
 {"ResizeQuality", 0, "\"high\" | \"low\" | \"medium\" | \"pixelated\""},
-{"ResponseType", 0, "\"opaque\" | \"default\" | \"error\" | \"cors\" | \"basic\" | \"opaqueredirect\""},
+{"ResponseType", 0, "\"error\" | \"opaque\" | \"default\" | \"cors\" | \"basic\" | \"opaqueredirect\""},
 {"ScrollAxis", 0, "\"inline\" | \"block\" | \"x\" | \"y\""},
 {"ScrollBehavior", 0, "\"auto\" | \"instant\" | \"smooth\""},
 {"ScrollLogicalPosition", 0, "\"nearest\" | \"center\" | \"end\" | \"start\""},
