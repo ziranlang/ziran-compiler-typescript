@@ -62,7 +62,7 @@ static Node *parse_namespace(Parser *p) {
   if (body->kind != N_BLOCK) {
     source_error(name->source, name->start, "expected namespace body");
   }
-  int instantiated = p->ambient;
+  int instantiated = 0;
   Node *object = class_node(name, p->ambient ? N_TYPE_OBJECT : N_OBJECT, NULL),
        *tail = NULL;
   Node *types = NULL, *type_tail = NULL;
@@ -164,6 +164,19 @@ static Node *parse_namespace(Parser *p) {
     body->a = name;
   } else {
     object->flags |= F_NAMESPACE;
+    /* Ambient component values refer to types in their own namespace.
+     * Their annotations are resolved outside the erased namespace body. */
+    for (Node *prop = object->items; prop; prop = prop->next) {
+      Node *ref = prop->annotation;
+      if (ref && ref->kind == N_TYPE_NAME) {
+        for (Node *alias = types; alias; alias = alias->next) {
+          if (!strcmp(alias->text + strlen(name->text) + 1, ref->text)) {
+            ref->text = alias->text;
+            break;
+          }
+        }
+      }
+    }
     /* The surrounding scope only contains qualified class type aliases.
      * Resolve a local heritage name there, even for a later declaration. */
     for (Node *alias = types; alias; alias = alias->next) {
@@ -188,7 +201,9 @@ static Node *parse_namespace(Parser *p) {
     Node *empty = class_node(name, N_EMPTY, name->text);
     empty->flags = F_NAMESPACE;
     empty->next = types;
-    (type_tail ? type_tail : empty)->next = body;
+    if (!p->ambient) {
+      (type_tail ? type_tail : empty)->next = body;
+    }
     return empty;
   }
   Node *binding = p->ambient ? ambient_binding(name, object)

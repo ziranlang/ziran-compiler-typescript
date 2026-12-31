@@ -7,7 +7,21 @@ import sys
 import tempfile
 
 
+FACTORY = """declare namespace draw {
+  namespace JSX { interface Element { kind: string } }
+}
+declare function draw(): draw.JSX.Element;
+"""
+COMPONENT = """declare namespace UI {
+  interface Widget { new(props: { count: number }): {} }
+  var View: Widget;
+}
+"""
 CASES = [
+    (FACTORY + 'const tag: string = draw().kind;', None),
+    (FACTORY + 'const tag: number = draw().kind;', 'TS2322'),
+    (COMPONENT + '<UI.View count={3} />', None),
+    (COMPONENT + '<UI.View count="x" />', 'TS2322'),
     (r'<div title="a\" />', None),
     ('<div title="one\ntwo" />', None),
     ('<div title={"one\\ntwo"} />', None),
