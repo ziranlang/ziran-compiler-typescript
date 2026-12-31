@@ -633,25 +633,18 @@ static Node *function(Parser *p, int declaration, int is_async) {
     }
   }
   if (declaration && n->text && !token_is(l, "{") && !token_is(l, "=>")) {
-    /* A declaration file supplies callable signatures without bodies, including
-     * factories exported by a JSX renderer without an explicit declare. */
-    const char *path = l->source->path;
-    size_t length = strlen(path);
-    int ambient = p->ambient || (length >= 5 && !strcmp(path + length - 5, ".d.ts")) ||
-                  (length >= 6 && (!strcmp(path + length - 6, ".d.mts") ||
-                                   !strcmp(path + length - 6, ".d.cts")));
     p->home = outer_home;
     p->this_type_context = outer_this;
     parse_semicolon(p);
     if (generator) {
       source_diagnostic(
           l->source, generator_start,
-          ambient
+          p->ambient
               ? "TS1221: Generators are not allowed in an ambient context."
               : "TS1222: An overload signature cannot be declared as a generator.");
     }
     signature_parameters(n->items, 0);
-    if (ambient && !n->annotation) {
+    if (p->ambient && !n->annotation) {
       source_diagnostic(
           l->source, name_start,
           "TS7010: '%s' lacks a return-type annotation and implicitly has an "
@@ -661,7 +654,7 @@ static Node *function(Parser *p, int declaration, int is_async) {
       n->annotation = source_node(n->source, N_TYPE_NAME, name_start);
       n->annotation->text = "any";
     }
-    if (ambient) {
+    if (p->ambient) {
       Node *name = source_node(n->source, N_NAME, n->start);
       name->text = n->text;
       n->kind = N_TYPE_FUNCTION;
@@ -4702,7 +4695,7 @@ static Node *parse_statement_body(Parser *p) {
   Lexer *l = &p->lex;
   check_escaped_keyword(l);
   if (!frontend_javascript_source(l->source) && l->token.kind == TOK_OPERATOR &&
-      parse_assignment_operator(l->token.text)) {
+      (parse_assignment_operator(l->token.text) || token_is(l, "."))) {
     source_syntax_diagnostic(l->source, l->token.start,
                              "TS1128: Declaration or statement expected.");
     p->syntax_error = 1;
@@ -4793,7 +4786,7 @@ static Node *parse_statement_body(Parser *p) {
       if (p->nested_statement && !p->namespace_body) {
         source_diagnostic(l->source, n->start, "TS1184: Modifiers cannot appear here.");
       }
-      if (p->ambient) {
+      if (p->ambient && p->nested_statement) {
         source_diagnostic(l->source, n->start,
                           "TS1038: A 'declare' modifier cannot be used in an already "
                           "ambient context.");
@@ -5437,6 +5430,7 @@ static Node *parse_statement_body(Parser *p) {
                           "TS2427: Interface name cannot be '%s'.", l->token.text);
       }
     }
+    parse_strict_identifier(p);
     n->kind = N_INTERFACE;
     if (l->js_mode) {
       source_syntax_diagnostic(
@@ -5742,7 +5736,7 @@ static Node *parse_statement_body(Parser *p) {
                         "TS2491: for-in does not allow a destructuring pattern.");
     }
     if ((n->flags & F_ASYNC) && !token_is(l, "of")) {
-      source_error(l->source, n->start, "for await requires an of clause");
+      source_syntax_error(l->source, l->token.start, "TS1005: 'of' expected.");
     }
     if (token_is(l, "of") || token_is(l, "in")) {
       check_escaped_word(l);
@@ -6044,6 +6038,12 @@ static Node *parse_statement_body(Parser *p) {
       token_take(l, ";");
       return n;
     }
+    if (n->a->kind == N_NAME && l->token.kind == TOK_NUMBER) {
+      source_syntax_diagnostic(l->source, n->a->start,
+                               "TS1434: Unexpected keyword or identifier.");
+      p->syntax_error = 1;
+      return n;
+    }
     if (n->a->kind == N_NAME && l->token.kind == TOK_NAME && !parse_keyword(l)) {
       Lexer after = *l;
       lex_next(&after);
@@ -6294,6 +6294,37 @@ Node *source_parse(Source *s, int website) {
   return source_parse_unit(s, website, 0);
 }
 
+/* Declaration files are implicitly ambient. Only value declarations need
+ * an explicit modifier at file scope. Check before lowering declarations
+ * into bindings, which can also represent ordinary executable statements. */
+static void declaration_file_item(Lexer *l) {
+  if (token_is(l, "export") || token_is(l, "declare") || token_is(l, "@")) {
+    return;
+  }
+  Lexer next = *l;
+  lex_next(&next);
+  if ((token_is(l, "import") && !token_is(&next, "(") && !token_is(&next, ".")) ||
+      ((token_is(l, "interface") || token_is(l, "type")) &&
+       !next.token.line_break_before && next.token.kind == TOK_NAME)) {
+    return;
+  }
+  if (token_is(l, "var") || token_is(l, "let") || token_is(l, "const") ||
+      token_is(l, "function") || token_is(l, "class") || token_is(l, "enum") ||
+      (!next.token.line_break_before &&
+       ((token_is(l, "abstract") && token_is(&next, "class")) ||
+        (token_is(l, "async") && token_is(&next, "function")) ||
+        (token_is(l, "namespace") && next.token.kind == TOK_NAME) ||
+        (token_is(l, "module") &&
+         (next.token.kind == TOK_NAME || next.token.kind == TOK_STRING))))) {
+    source_diagnostic(l->source, l->token.start,
+                      "TS1046: Top-level declarations in .d.ts files must start "
+                      "with either a 'declare' or 'export' modifier.");
+  } else {
+    source_diagnostic(l->source, l->token.start,
+                      "TS1036: Statements are not allowed in ambient contexts.");
+  }
+}
+
 Node *source_parse_unit(Source *s, int website, unsigned unit) {
   Parser p = {.lex = {.source = s},
               .website = website,
@@ -6313,6 +6344,9 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
   lex_next(&p.lex);
   Node *root = source_node(s, N_BLOCK, 0), *tail = NULL;
   size_t length = strlen(s->path);
+  p.ambient = (length >= 5 && !strcmp(s->path + length - 5, ".d.ts")) ||
+              (length >= 6 && (!strcmp(s->path + length - 6, ".d.mts") ||
+                               !strcmp(s->path + length - 6, ".d.cts")));
   p.module_body = root;
   while (p.lex.token.kind != TOK_END) {
     if ((token_is(&p.lex, "}") || token_is(&p.lex, ")") || token_is(&p.lex, "]")) &&
@@ -6323,11 +6357,17 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
       lex_next(&p.lex);
       continue;
     }
+    if (p.ambient && !token_is(&p.lex, ";")) {
+      declaration_file_item(&p.lex);
+    }
     Node *item = statement_list_item(&p);
     prologue = prologue && parse_directive(&p, item);
     parse_append(&root->items, &tail, item);
   }
   if (p.lex.js_mode == JS_CHECKED) {
+    if (p.lex.jsdoc) {
+      doc_definitions(&p);
+    }
     js_check_exports(root);
   }
   /* Imports and exports anywhere at top level change the strict-mode

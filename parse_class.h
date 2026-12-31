@@ -2448,6 +2448,10 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     const char *accessor = member_prefix(l, "get")   ? "get"
                            : member_prefix(l, "set") ? "set"
                                                      : NULL;
+    if (generator && accessor) {
+      /* After '*', get and set are method names, not accessor prefixes. */
+      source_syntax_error(l->source, l->token.start, "TS1005: '(' expected.");
+    }
     size_t member_start = l->token.start;
     /* A private auto-accessor uses the same per-instance storage as a
      * private field. Its get/set operations are lexical and unobservable. */
