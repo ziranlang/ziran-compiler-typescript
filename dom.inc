@@ -2035,6 +2035,12 @@
     "set style(cssText: string);"
     "}"
 },
+{"RTCCertificate", 0,
+    "{"
+    "readonly expires: EpochTimeStamp;"
+    "getFingerprints(): RTCDtlsFingerprint[];"
+    "}"
+},
 {"RTCRtpScriptTransform", 0,
     "{"
     "}"
@@ -8666,6 +8672,16 @@
     "expires?: number;"
     "}"
 },
+{"RTCConfiguration", LIBRARY_ALIAS,
+    "{"
+    "bundlePolicy?: \"balanced\" | \"max-bundle\" | \"max-compat\";"
+    "certificates?: RTCCertificate[];"
+    "iceCandidatePoolSize?: number;"
+    "iceServers?: RTCIceServer[];"
+    "iceTransportPolicy?: \"relay\" | \"all\";"
+    "rtcpMuxPolicy?: \"require\";"
+    "}"
+},
 {"RTCDTMFToneChangeEventInit", 0,
     "{"
     "tone?: string;"
@@ -9496,6 +9512,12 @@
     "min?: number;"
     "}"
 },
+{"URLPatternComponentResult", LIBRARY_ALIAS,
+    "{"
+    "groups: Record<string, string | undefined>;"
+    "input: string;"
+    "}"
+},
 {"URLPatternInit", 0,
     "{"
     "baseURL?: string;"
@@ -9512,6 +9534,19 @@
 {"URLPatternOptions", 0,
     "{"
     "ignoreCase?: boolean;"
+    "}"
+},
+{"URLPatternResult", LIBRARY_ALIAS,
+    "{"
+    "hash: URLPatternComponentResult;"
+    "hostname: URLPatternComponentResult;"
+    "inputs: URLPatternInput[];"
+    "password: URLPatternComponentResult;"
+    "pathname: URLPatternComponentResult;"
+    "port: URLPatternComponentResult;"
+    "protocol: URLPatternComponentResult;"
+    "search: URLPatternComponentResult;"
+    "username: URLPatternComponentResult;"
     "}"
 },
 {"UnknownCredentialOptions", 0,
@@ -9805,6 +9840,7 @@
 {"ConstrainDouble", 0, "number | ConstrainDoubleRange"},
 {"ConstrainULong", 0, "number | ConstrainULongRange"},
 {"DOMHighResTimeStamp", 0, "number"},
+{"EpochTimeStamp", 0, "number"},
 {"EventListenerOrEventListenerObject", 0, "EventListener | EventListenerObject"},
 {"GPUBindingResource", 0, "GPUSampler | GPUTexture | GPUTextureView | GPUBuffer | GPUBufferBinding | GPUExternalTexture"},
 {"GPUBufferDynamicOffset", 0, "number"},
@@ -9845,6 +9881,7 @@
 {"SanitizerElement", 0, "string | SanitizerElementNamespace"},
 {"SanitizerElementWithAttributes", 0, "string | SanitizerElementNamespaceWithAttributes"},
 {"SelectionDirection", 0, "\"none\" | \"forward\" | \"backward\""},
+{"URLPatternInput", 0, "string | URLPatternInit"},
 {"XMLHttpRequestBodyInit", 0, "Blob | BufferSource | FormData | URLSearchParams | string"},
 {"AacBitstreamFormat", 0, "\"aac\" | \"adts\""},
 {"AlignSetting", 0, "\"center\" | \"end\" | \"start\" | \"left\" | \"right\""},
