@@ -53,6 +53,23 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("/** @template out T @typedef {{x:T}} Box */\n/** @type {Box<string>} */ let a={x:\"s\"};\n/** @type {Box<unknown>} */ let b={x:1};\na=b; b=a;", {}, ["2322@4:1"]),
+    ("/** @template in T @typedef {{f:(x:T)=>void}} Box */\n/** @type {Box<string>} */ let a={f:x=>x};\n/** @type {Box<unknown>} */ let b={f:x=>x};\na=b; b=a;", {}, ["2322@4:6"]),
+    ("/** @template in out T @typedef {{f:(x:T)=>T}} Box */\n/** @type {Box<string>} */ let a={f:x=>x};\n/** @type {Box<unknown>} */ let b={f:x=>x};\na=b; b=a;", {}, ["2322@4:1", "2322@4:6"]),
+    ("/** @template [T=string] @typedef {[T]} A */\n/** @type {A} */ const x=[1];", {}, ["2322@2:27"]),
+    ("/** @template [T=string] @typedef {[T]} A */\n/** @type {A<number>} */ const x=[1];", {}, []),
+    ("/** @template [T=string] @typedef {[T]} A */\n/** @type {A} */ const x=[\"ok\"];", {}, []),
+    ("/** @template [T=string] @typedef {[T]} A */\n/** @type {A<number>} */ const x=[\"ok\"];", {}, ["2322@2:35"]),
+    ("/** @template T @template [U=T] @typedef {[T,U]} Pair */\n/** @type {Pair<number>} */ const p=[1,2];", {}, []),
+    ("/** @template T @template [U=T] @typedef {[T,U]} Pair */\n/** @type {Pair<number>} */ const p=[1,\"x\"];", {}, ["2322@2:40"]),
+    ("/** @template T @template {keyof T} K @typedef {T[K]} Get */\nconst x={a:1,b:\"hello\"};\n/** @type {Get<typeof x,\"a\">} */ const y=1;", {}, []),
+    ("/** @template T @template {keyof T} K @typedef {T[K]} Get */\nconst x={a:1,b:\"hello\"};\n/** @type {Get<typeof x,\"a\">} */ const y=\"x\";", {}, ["2322@3:40"]),
+    ("/** @satisfies {(x:string)=>void} */ const f = x=>{};\n/** @typedef {Parameters<typeof f>} Args */\n/** @type Args */ const args=[1];", {}, ["2322@3:31"]),
+    ("/** @satisfies {(x:string)=>void} */ const f = x=>{};\n/** @typedef {Parameters<typeof f>} Args */\n/** @type Args */ const args=[\"x\"];", {}, []),
+    ("function f(){\n/** @type {string[]} */ let a=[];\n/** @type {string[]} */ let b;\nb=a; }", {}, []),
+    ("function f(){\n/** @type {string[]} */ let a=[];\n/** @type {number[]} */ let b;\nb=a; }", {}, ["2322@4:1"]),
+    ("/** @template T @typedef {{x:T}} Box */\n/** @type {Box<number>} */ const b={x:1};", {}, []),
+    ("/** @template T @typedef {{x:T}} Box */\n/** @type {Box<string>} */ const b={x:1};", {}, ["2322@2:37"]),
     ("/** @type {string} */ function f(x){ return 1; }", {}, ["8030@1:12", "7006@1:34"]),
     ("/** @type {number} */ const f = x => x;", {}, ["2322@1:29", "7006@1:33"]),
     ("/** @type {(n:number)=>string} */ const f = function(n){return n;};", {}, ["2322@1:41"]),

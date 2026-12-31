@@ -3268,7 +3268,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
         }
         member->b = parse_expression(p, 2);
         if (l->js_mode == JS_CHECKED) {
-          doc_annotation(p, member->b, doc, member->name_start, DOC_INITIALIZER);
+          doc_annotation(p, member->b, doc, member->name_start, DOC_INITIALIZER, NULL);
         }
         p->constructor = outer_constructor;
         p->unconstructed = outer_unconstructed;

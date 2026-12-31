@@ -2088,7 +2088,7 @@ static Node *primary(Parser *p) {
     lex_next(l);
     size_t inner = l->token.start;
     n = parse_expression(p, 1);
-    doc_annotation(p, n, doc, 0, DOC_EXPRESSION);
+    doc_annotation(p, n, doc, 0, DOC_EXPRESSION, NULL);
     if (n->kind == N_BINARY && n->a->kind == N_FUNCTION && (n->a->flags & F_ARROW) &&
         n->a->a->kind == N_BLOCK && n->a->start == inner &&
         parse_precedence(n->text) > 2 && p->syntax_error && token_is(l, ")")) {
@@ -2265,7 +2265,8 @@ static Node *primary(Parser *p) {
           continue;
         }
         prop->a = parse_expression(p, 2);
-        doc_annotation(p, prop->a, property_doc, prop->name_start, DOC_INITIALIZER);
+        doc_annotation(p, prop->a, property_doc, prop->name_start, DOC_INITIALIZER,
+                       NULL);
         if (prop->a->kind == N_FUNCTION && !prop->a->text) {
           prop->a->name_start = prop->start;
         }
@@ -4599,19 +4600,26 @@ Node *parse_statement(Parser *p) {
   }
   Node *result = parse_statement_body(p);
   if (p->lex.js_mode == JS_CHECKED && result) {
+    if (result->kind == N_EXPR) {
+      doc_expression(p, result->a);
+    }
     if (result->kind == N_FUNCTION) {
-      doc_annotation(p, result, doc, result->start, DOC_FUNCTION);
+      doc_annotation(p, result, doc, result->start, DOC_FUNCTION,
+                     doc_bind(p, result->text, result));
       jsdoc_declaration(result, doc, 0);
     } else if (result->kind == N_EXPR && result->a && result->a->kind == N_BINARY &&
                !strcmp(result->a->text, "=") &&
                (result->a->a->kind == N_GET || result->a->a->kind == N_INDEX)) {
-      doc_annotation(p, result->a->b, doc, result->a->a->start, DOC_INITIALIZER);
+      doc_annotation(p, result->a->b, doc, result->a->a->start, DOC_INITIALIZER, NULL);
     } else if (result->kind == N_VARIABLES) {
       for (Node *binding = result->items; binding; binding = binding->next) {
+        DocBinding *local = binding->a && binding->a->kind == N_NAME
+                                ? doc_bind(p, binding->a->text, binding->b)
+                                : NULL;
         if (binding == result->items) {
           doc_annotation(p, binding->b, doc,
                          binding->a ? binding->a->start : binding->start,
-                         DOC_INITIALIZER);
+                         DOC_INITIALIZER, local);
         }
         jsdoc_declaration(binding->b, binding == result->items ? doc : 0, 0);
       }
@@ -4686,7 +4694,11 @@ static Node *parse_statement_body(Parser *p) {
   }
   if (token_take(l, "{")) {
     n->kind = N_BLOCK;
+    DocBinding *outer_values = p->doc_values;
     int prologue = p->function_block;
+    if (prologue) {
+      p->doc_values = NULL;
+    }
     p->function_block = 0;
     Node *outer_classes = p->local_classes;
     Node *tail = NULL;
@@ -4714,6 +4726,7 @@ static Node *parse_statement_body(Parser *p) {
       parse_append(&n->items, &tail, item);
     }
     finish_function_signatures(n->items);
+    p->doc_values = outer_values;
     p->local_classes = outer_classes;
     return using_scope(n);
   }

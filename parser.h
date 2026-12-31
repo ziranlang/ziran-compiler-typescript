@@ -6,6 +6,7 @@
 typedef struct {
   Lexer lex;
   Node *doc_types;
+  struct DocBinding *doc_values;
   struct CoverInitializer *cover_initializers;
   unsigned depth, for_head_depth, unit;
   size_t missing_expression;
