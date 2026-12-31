@@ -45,6 +45,68 @@ static Node *namespace_binding(Node *name, Node *body, Node *object) {
   return class_binding(name, call);
 }
 
+/* An explicit export list in an ambient namespace replaces the implicit
+ * exports. Resolve aliases after parsing the body so forward references and
+ * multiple exported names for one declaration use the same source scope. */
+static Node *namespace_members(Node *body, int ambient) {
+  Node *list = NULL, *tail = NULL;
+  int explicit = 0;
+  for (Node *n = body->items; n; n = n->next) {
+    if (n->kind != N_EXPORT || (n->flags & F_DEFAULT)) {
+      continue;
+    }
+    if (!ambient) {
+      source_diagnostic(n->source, n->start,
+                        "TS1194: Export declarations are not permitted in a namespace.");
+      n->kind = N_EMPTY;
+      n->items = NULL;
+      continue;
+    }
+    explicit = 1;
+    for (Node *e = n->items; e; e = e->next) {
+      int found = 0;
+      for (Node *local = body->items; local; local = local->next) {
+        if (local->kind == N_VARIABLES) {
+          for (Node *b = local->items; b; b = b->next) {
+            if (b->a->kind == N_NAME && !strcmp(b->a->text, e->text)) {
+              found = 1;
+              if (!(n->flags & F_TYPE_ONLY)) {
+                Node *annotation = frontend_copy_type_syntax(e->source->arena, b->annotation);
+                Node *value = ambient_binding(e->a, annotation);
+                parse_append(&list, &tail, value);
+              }
+            }
+          }
+        } else if ((local->kind == N_TYPE || local->kind == N_INTERFACE) &&
+                   !strcmp(local->text, e->text)) {
+          Node *alias = class_node(e, local->kind, e->a->text);
+          alias->annotation = local->annotation;
+          alias->type_parameters = local->type_parameters;
+          alias->a = local->a;
+          alias->flags = local->flags;
+          parse_append(&list, &tail, alias);
+          found = 1;
+        }
+      }
+      if (!found) {
+        source_diagnostic(e->source, e->start, "TS2304: Cannot find name '%s'.", e->text);
+      }
+    }
+  }
+  if (!explicit) {
+    return body->items;
+  }
+  for (Node *n = body->items; n; n = n->next) {
+    if (n->kind != N_EXPORT && (n->flags & F_EXPORT)) {
+      Node *member = source_node(n->source, n->kind, n->start);
+      *member = *n;
+      member->next = NULL;
+      parse_append(&list, &tail, member);
+    }
+  }
+  return list;
+}
+
 static Node *parse_namespace(Parser *p) {
   Node *name = make(p, N_NAME);
   name->text = parse_name(p);
@@ -66,7 +128,8 @@ static Node *parse_namespace(Parser *p) {
   Node *object = class_node(name, p->ambient ? N_TYPE_OBJECT : N_OBJECT, NULL),
        *tail = NULL;
   Node *types = NULL, *type_tail = NULL;
-  for (Node *member = body->items; member; member = member->next) {
+  Node *members = namespace_members(body, p->ambient);
+  for (Node *member = members; member; member = member->next) {
     /* Private statements also execute. Interfaces and type aliases only
      * introduce names, even when they are exported. */
     if (member->kind != N_TYPE && member->kind != N_INTERFACE &&

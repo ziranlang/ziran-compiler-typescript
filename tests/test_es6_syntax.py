@@ -45,4 +45,10 @@ if __name__ == '__main__':
         ('d.ts', 'declare const Base: any; declare class Child extends Base {}', None),
         ('d.ts', 'declare const Base: number; declare class Child extends Base {}', '2507@1:57'),
         ('d.ts', 'declare class Base {} declare class Child extends Base {}', None),
+        ('ts', 'namespace N { const a = 1; export { a }; }', '1194@1:28'),
+        ('d.ts', 'declare namespace N { export { missing as x }; }', '2304@1:32'),
+        ('ts', 'declare namespace N { export { x as y }; const x: number; } const y: number = N.y;', None),
+        ('ts', 'declare namespace N { const x: number; export { x as y }; } N.x;', '2339@1:63'),
+        ('ts', 'declare namespace N { interface T { n: number } export { T as U }; } const v: N.U = { n: 1 };', None),
+        ('ts', 'declare namespace N { const x: number; export { x as default }; } const n: number = N.default;', None),
     ])
