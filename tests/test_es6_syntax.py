@@ -4,6 +4,7 @@ from test_parser_syntax import check
 
 
 if __name__ == '__main__':
+    library = ('api.ts', 'export interface T {} export default class C {}')
     check(sys.argv[1], [
         ('ts', 'declare const decorate: ClassDecorator; const d: ClassDecorator = decorate;', None),
         ('ts', 'var decorate: ClassDecorator;\n@decorate\nexport default class C {}', '2454@2:2'),
@@ -13,4 +14,20 @@ if __name__ == '__main__':
         ('ts', 'export default class C {} namespace C {}', '2652@1:22'),
         ('ts', 'class C {} interface C {} export default C;', None),
         ('ts', 'export default class {} interface C {}', None),
+        ('d.ts', 'declare class Task { constructor(id: number); } export = Task;', None),
+        ('d.ts', 'declare const x: number; export = x; export { x };', '2309@1:26'),
+        ('ts', 'const x = 1; export = x;', '1203@1:14'),
+        ('ts', 'import a = require(filename);', '1141@1:20'),
+        ('ts', 'import a = require();', '1109@1:20'),
+        ('ts', 'import type = require("./lib");', '1202@1:1'),
+        ('ts', 'import { type as export } from "./lib";', '1003@1:18'),
+        ('ts', 'interface A {} export type { type A };', '2207@1:30'),
+        ('ts', 'interface A {} const b = 0; export { type A, b };', None),
+        ('ts', 'export type Result = number;', None),
+        ('ts', 'export type * from "./api";', None, library),
+        ('ts', 'export type * as ns from "./api";', None, library),
+        ('ts', 'import type C, { T } from "./api";', '1363@1:8', library),
+        ('ts', 'import type { type T } from "./api";', '2206@1:15', library),
+        ('ts', 'import type from = require("./api"); let a: from.T;', None, library),
+        ('js', 'export type * from "./api";', '8006@1:1', library),
     ])

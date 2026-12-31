@@ -40,8 +40,10 @@ CASES = [
 
 
 def check(compiler, cases=CASES):
-    with tempfile.TemporaryDirectory() as directory:
-        for suffix, source, expected in cases:
+    for suffix, source, expected, *dependencies in cases:
+        with tempfile.TemporaryDirectory() as directory:
+            for name, content in dependencies:
+                (Path(directory) / name).write_text(content)
             path = Path(directory) / ('example.' + suffix)
             if suffix == 'js':
                 (path.parent / 'tsconfig.json').write_text(

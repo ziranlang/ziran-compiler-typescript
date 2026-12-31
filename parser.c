@@ -4370,6 +4370,16 @@ static void check_js_type_import(Lexer *l, size_t start, const char *kind) {
   }
 }
 
+/* A keyword can name the remote export, but the local alias must be an
+ * identifier. Strict-mode contextual names are checked after module detection. */
+static void import_identifier(Parser *p) {
+  Lexer *l = &p->lex;
+  if (!frontend_javascript_source(l->source) && parse_keyword(l)) {
+    source_syntax_error(l->source, l->token.start, "TS1003: Identifier expected.");
+  }
+  parse_strict_identifier(p);
+}
+
 static Node *import(Parser *p) {
   Lexer *l = &p->lex;
   Node *n = make(p, N_IMPORT);
@@ -4385,8 +4395,9 @@ static Node *import(Parser *p) {
     lex_next(l);
     n->flags |= F_IMPORT_DEFER;
   }
+  size_t clause = l->token.start;
   look = *l;
-  if (token_take(&look, "type") && !token_is(&look, ",") &&
+  if (token_take(&look, "type") && !token_is(&look, ",") && !token_is(&look, "=") &&
       !(token_take(&look, "from") && look.token.kind == TOK_STRING)) {
     check_js_type_import(l, n->start, "import type");
     lex_next(l);
@@ -4397,10 +4408,36 @@ static Node *import(Parser *p) {
     name->text = "default";
     name->a = parse_pattern(p);
     if (token_take(l, "=")) {
-      if (token_is(l, "require")) {
+      Lexer external = *l;
+      if (token_take(&external, "require") && token_take(&external, "(")) {
+        *l = external;
+        if (token_is(l, ")")) {
+          source_syntax_error(l->source, l->token.start, "TS1109: Expression expected.");
+        }
+        if (l->token.kind != TOK_STRING) {
+          source_error(l->source, l->token.start, "TS1141: String literal expected.");
+        }
+        n->text = l->token.text;
+        lex_next(l);
+        token_expect(l, ")");
+        parse_semicolon(p);
+        if (n->flags & F_TYPE_ONLY) {
+          /* An erased external alias can qualify types without emitting a
+           * CommonJS require in an ECMAScript module. */
+          name->text = "*";
+          name->b = source_node(l->source, N_OBJECT, name->start);
+          n->items = name;
+          return n;
+        }
         source_error(
             l->source, n->start,
-            "TS1202: import assignment to require is invalid in ECMAScript modules");
+            "TS1202: Import assignment cannot be used when targeting ECMAScript "
+            "modules. Consider using 'import * as ns from \"mod\"', 'import {a} from "
+            "\"mod\"', 'import d from \"mod\"', or another module format instead.");
+      }
+      if (n->flags & F_TYPE_ONLY) {
+        source_diagnostic(l->source, n->start,
+                          "TS1392: An import alias cannot use 'import type'");
       }
       Node *target = make(p, N_NAME);
       target->text = parse_name(p);
@@ -4419,6 +4456,11 @@ static Node *import(Parser *p) {
     }
     parse_append(&n->items, &tail, name);
     if (token_is(l, ",")) {
+      if (n->flags & F_TYPE_ONLY) {
+        source_diagnostic(l->source, clause,
+                          "TS1363: A type-only import can specify a default import or "
+                          "named bindings, but not both.");
+      }
       lex_next(l);
     } else {
       goto from;
@@ -4433,6 +4475,11 @@ static Node *import(Parser *p) {
     Node *name = make(p, N_BIND);
     if (type_specifier(l)) {
       check_js_type_import(l, l->token.start, "import...type");
+      if (n->flags & F_TYPE_ONLY) {
+        source_diagnostic(l->source, l->token.start,
+                          "TS2206: The 'type' modifier cannot be used on a named import "
+                          "when 'import type' is used on its import statement.");
+      }
       lex_next(l);
       name->flags |= F_TYPE_ONLY;
     }
@@ -4444,13 +4491,13 @@ static Node *import(Parser *p) {
     Lexer after = *l;
     lex_next(&after);
     if (!token_is(&after, "as")) {
-      parse_strict_identifier(p);
+      import_identifier(p);
     }
     name->text = parse_name(p);
     if (token_is(l, "as")) {
       check_escaped_word(l);
       lex_next(l);
-      parse_strict_identifier(p);
+      import_identifier(p);
       name->a = make(p, N_NAME);
       name->a->text = parse_name(p);
     } else {
@@ -4871,11 +4918,14 @@ static Node *parse_statement_body(Parser *p) {
       parse_semicolon(p);
       return n;
     }
-    if (!frontend_javascript_source(l->source) && !p->ambient && token_take(l, "=")) {
-      source_diagnostic(l->source, n->start,
-                        "TS1203: Export assignment cannot be used when targeting "
-                        "ECMAScript modules. Consider using 'export default' instead.");
-      /* Keep checking the right-hand side of a rejected export assignment. */
+    if (!frontend_javascript_source(l->source) && token_take(l, "=")) {
+      /* Declaration files describe the exported entity without emitting a
+       * CommonJS assignment. Both forms still bind the right-hand side. */
+      if (!p->ambient) {
+        source_diagnostic(l->source, n->start,
+                          "TS1203: Export assignment cannot be used when targeting "
+                          "ECMAScript modules. Consider using 'export default' instead.");
+      }
       n->kind = N_EXPR;
       n->flags = F_EXPORT;
       n->text = "=";
@@ -4971,12 +5021,23 @@ static Node *parse_statement_body(Parser *p) {
       }
       return n;
     }
+    Lexer export_look = *l;
+    lex_next(&export_look);
+    int type_only = token_is(l, "type") &&
+                    (token_is(&export_look, "{") || token_is(&export_look, "*"));
+    if (type_only) {
+      check_js_type_import(l, n->start, "export type");
+      lex_next(l);
+    }
     if (token_take(l, "*")) {
       Node *tail = NULL;
       n->kind = N_IMPORT;
+      if (type_only) {
+        n->flags = F_TYPE_ONLY | F_EXPORT;
+      }
       if (token_is(l, "from")) {
         /* The names are known when the module is loaded: see expand_star_exports. */
-        n->flags = F_EXPORT;
+        n->flags |= F_EXPORT;
         import_path(p, n);
         return n;
       }
@@ -4984,20 +5045,19 @@ static Node *parse_statement_body(Parser *p) {
       import_path(p, n);
       return n;
     }
-    Lexer export_look = *l;
-    lex_next(&export_look);
-    int type_only = token_is(l, "type") && token_is(&export_look, "{");
-    if (type_only) {
-      check_js_type_import(l, n->start, "export type");
-      lex_next(l);
-    }
     if (token_take(l, "{")) {
       n->kind = N_EXPORT;
       n->flags = F_EXPORT | (type_only ? F_TYPE_ONLY : 0);
-      Node *tail = NULL, *text_name = NULL;
+      Node *tail = NULL, *text_name = NULL, *types = NULL, *type_tail = NULL;
       while (!token_take(l, "}")) {
-        if (l->js_mode && type_specifier(l)) {
+        int modifier = type_specifier(l);
+        if (modifier) {
           check_js_type_import(l, l->token.start, "export...type");
+          if (type_only) {
+            source_diagnostic(l->source, l->token.start,
+                              "TS2207: The 'type' modifier cannot be used on a named "
+                              "export when 'export type' is used on its export statement.");
+          }
           lex_next(l);
         }
         Node *name = make(p, N_NAME);
@@ -5021,7 +5081,16 @@ static Node *parse_statement_body(Parser *p) {
         if (string && !text_name) {
           text_name = name;
         }
-        parse_append(&n->items, &tail, name);
+        /* Separate erased specifiers before generating runtime export slots. */
+        if (modifier && !type_only) {
+          if (!types) {
+            types = source_node(l->source, N_EXPORT, n->start);
+            types->flags = F_EXPORT | F_TYPE_ONLY;
+          }
+          parse_append(&types->items, &type_tail, name);
+        } else {
+          parse_append(&n->items, &tail, name);
+        }
         if (!token_is(l, "}")) {
           token_expect(l, ",");
         }
@@ -5030,8 +5099,20 @@ static Node *parse_statement_body(Parser *p) {
         source_error(l->source, l->token.start,
                      "TS1260: Keywords cannot contain escape characters.");
       }
+      if (types && !n->items) {
+        n = types;
+        type_only = 1;
+      }
       if (!type_only && token_is(l, "from")) {
-        return value_reexports(p, n);
+        Node *request = value_reexports(p, n);
+        if (types) {
+          types->text = request->text;
+          n->next = types;
+        }
+        return request;
+      }
+      if (types && n != types) {
+        n->next = types;
       }
       if (token_take(l, "from")) {
         if (l->token.kind != TOK_STRING) {
