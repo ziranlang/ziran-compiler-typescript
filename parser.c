@@ -6319,17 +6319,6 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
   Node *root = source_node(s, N_BLOCK, 0), *tail = NULL;
   size_t length = strlen(s->path);
   p.module_body = root;
-  if (length >= 5 && !strcmp(s->path + length - 5, ".json")) {
-    /* load_module validates the entire input as JSON before parsing the
-     * literal, which lets type inference retain its actual object shape. */
-    Node *value = root->items = make(&p, N_EXPORT);
-    value->flags = F_DEFAULT | F_EXPORT;
-    value->a = parse_expression(&p, 2);
-    if (p.lex.token.kind != TOK_END) {
-      source_error(s, p.lex.token.start, "invalid JSON module");
-    }
-    return root;
-  }
   while (p.lex.token.kind != TOK_END) {
     if ((token_is(&p.lex, "}") || token_is(&p.lex, ")") || token_is(&p.lex, "]")) &&
         !frontend_javascript_source(s)) {
