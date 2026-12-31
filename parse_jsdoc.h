@@ -70,6 +70,9 @@ static const char *doc_type_error(const char *begin, const char *end) {
   if (after < end && *after == '(' && doc_unspecified_signature(first, end)) {
     return after;
   }
+  if (name_end > first && after < end && (*after == '~' || *after == ':')) {
+    return after;
+  }
   if (name_end > first && after < end && *after == '?') {
     const char *next = doc_space(after + 1, end);
     if (next < end && *next != '=') {
@@ -141,6 +144,8 @@ static void doc_pattern(Node *pattern, Node *initial) {
     }
   }
 }
+
+enum { DOC_SETTER = 2 };
 
 static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   if (!fn) {
@@ -264,6 +269,11 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
         finish--;
       }
       int opt = *raw == '[' || (finish > begin && finish[-1] == '=');
+      if (opt && method == DOC_SETTER) {
+        source_diagnostic(
+            s, tag - s->text,
+            "TS1051: A 'set' accessor cannot have an optional parameter.");
+      }
       if (formal->flags & F_REST) {
         const char *first = doc_space(begin, close);
         if (opt) {
@@ -315,7 +325,7 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   if (!receiver && !contextual && s->arena->no_implicit_this) {
     fn->flags |= F_JS_IMPLICIT_THIS;
   }
-  if (!contextual && s->arena->no_implicit_any) {
+  if (method != DOC_SETTER && !contextual && s->arena->no_implicit_any) {
     for (Node *p = fn->items; p; p = p->next) {
       if (!p->annotation && !(p->flags & F_JS_DOCUMENTED) && p->a->kind != N_NAME) {
         doc_pattern(p->a, p->b);
@@ -336,7 +346,8 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
 /* Parse only the delimited type, with the TypeScript grammar. JSDoc also
  * permits syntax outside that grammar. Never let a speculative parse consume
  * program tokens or publish diagnostics against the temporary source. */
-static Node *doc_type(Arena *arena, const char *begin, const char *end) {
+static Node *doc_type(Source *origin, const char *begin, const char *end) {
+  Arena *arena = origin->arena;
   Source *s = source_alloc(arena, sizeof *s);
   /* Closure-style Object.<K, V> denotes the same dictionary as Object<K, V>.
    * Normalize only the opening generic delimiter, never string literals. */
@@ -377,6 +388,27 @@ static Node *doc_type(Arena *arena, const char *begin, const char *end) {
   arena->trial_silent = silent;
   if (arena->diagnostic_count != count) {
     source_discard_diagnostics(arena, count);
+  }
+  /* Qualify the type parser's synthetic bindings against the original file.
+   * A typeof query binds the namespace and selects the member afterwards. */
+  for (Node *request = type ? parser.synthetic_imports : NULL; request;) {
+    Node *next = request->next;
+    Lexer l = {.source = s, .at = request->start};
+    lex_next(&l);
+    token_take(&l, "typeof");
+    if (token_take(&l, "import") && token_take(&l, "(") && l.token.kind == TOK_STRING) {
+      lex_next(&l);
+      if (token_take(&l, ")") && token_take(&l, ".") && l.token.kind == TOK_NAME) {
+        Node *binding = request->items;
+        binding->text = l.token.text;
+        binding->start = begin - origin->text + l.token.start;
+        request->start += begin - origin->text;
+        binding->source = request->source = origin;
+        request->next = origin->jsdoc_imports;
+        origin->jsdoc_imports = request;
+      }
+    }
+    request = next;
   }
   return type;
 }
@@ -421,7 +453,7 @@ static void doc_parameter(Node *param, const char *begin, const char *end,
     nullable |= end[-1] == '?';
     end--;
   }
-  Node *type = doc_type(s->arena, begin, end);
+  Node *type = doc_type(s, begin, end);
   if (nullable) {
     type = doc_union_name(s, type, "null");
   }
@@ -475,6 +507,9 @@ static Node *doc_define_alias(Parser *p, const char *key, const char *last, Node
   alias->type_parameters = params;
   alias->next = p->doc_types;
   p->doc_types = alias;
+  if (p->statement_depth <= 1 && !p->class_depth && !p->function_depth) {
+    s->jsdoc_types = alias;
+  }
   return alias;
 }
 
@@ -525,7 +560,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       const char *last = doc_name(at, end);
       if (last > at) {
         doc->type_at = at - s->text;
-        doc->type = doc_type(s->arena, at, last);
+        doc->type = doc_type(s, at, last);
         at = last;
       }
       continue;
@@ -571,12 +606,12 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
             s, close + 1 - s->text,
             "TS8033: A JSDoc '@typedef' tag may not contain multiple '@type' tags.");
       } else {
-        alias->annotation = doc_type(s->arena, begin, close);
+        alias->annotation = doc_type(s, begin, close);
       }
       explicit_type = 1;
     } else if (doc && !strcmp(name, "satisfies")) {
       doc->satisfies_at = tag + 1 - s->text;
-      target = doc_type(s->arena, begin, close);
+      target = doc_type(s, begin, close);
     } else if (doc && !strcmp(name, "type")) {
       const char *first = doc_space(begin, close);
       doc->type_at = first - s->text;
@@ -589,10 +624,9 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
           source_diagnostic(s, after - s->text, "TS1005: '}' expected.");
         }
       }
-      doc->type = doc_type(s->arena, begin, close);
+      doc->type = doc_type(s, begin, close);
     } else if (doc && (!strcmp(name, "return") || !strcmp(name, "returns"))) {
-      doc->returns =
-          doc_type(s->arena, begin, close - (close > begin && close[-1] == '='));
+      doc->returns = doc_type(s, begin, close - (close > begin && close[-1] == '='));
     } else if (parameter_tag) {
       const char *raw = before ? before : at;
       const char *key = doc_param_name(raw, end);
@@ -646,7 +680,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
         continue;
       }
       if (define) {
-        Node *type = doc_type(s->arena, begin, close);
+        Node *type = doc_type(s, begin, close);
         if (!type && doc_space(begin, close) < close &&
             *doc_space(begin, close) == '{') {
           doc_missing_member_type(s, begin, close);
@@ -662,7 +696,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
           item->flags |= F_OPTIONAL;
         }
         item->text = source_text(s->arena, at, last - at);
-        item->annotation = doc_type(s->arena, begin, close - equals);
+        item->annotation = doc_type(s, begin, close - equals);
         if (!alias->annotation) {
           alias->annotation = source_node(s, N_TYPE_OBJECT, alias->start);
         }

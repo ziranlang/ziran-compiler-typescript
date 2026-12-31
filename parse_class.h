@@ -2334,6 +2334,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   int outer_this = p->this_type_context, outer_enum = p->enum_initializer;
   p->this_type_context = THIS_TYPE_NORMAL;
   p->enum_initializer = 0;
+  Node *outer_doc_types = p->doc_types;
   p->class_depth++;
   p->derived = base != NULL;
   p->namespace_body = 0;
@@ -2392,6 +2393,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     p->namespace_body = p->namespace_receiver = 0;
     p->derived = base != NULL;
     size_t doc = l->jsdoc;
+    if (doc && l->js_mode == JS_CHECKED) {
+      doc_definitions(p);
+    }
     ClassModifiers modifiers = class_modifiers(p);
     int is_static = modifiers.is_static;
     if (is_static && token_is(l, "{")) {
@@ -2818,8 +2822,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
                                      : function_parameters(p, method, generator);
       p->constructor = enclosing;
       p->unconstructed = enclosing_unconstructed;
-      if (js_class && l->js_mode == JS_CHECKED && !accessor) {
-        jsdoc_declaration(method, doc, 1);
+      if (js_class && l->js_mode == JS_CHECKED &&
+          (!accessor || (doc && !strcmp(accessor, "set")))) {
+        jsdoc_declaration(method, doc, accessor ? DOC_SETTER : 1);
       }
       if (!js_class && token_is(l, "?")) {
         source_syntax_diagnostic(l->source, l->token.start,
@@ -3627,6 +3632,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     private_finish(p, slots, &keys, &last_key, js_class, name, static_uses);
   }
   p->class_depth--;
+  p->doc_types = outer_doc_types;
   p->this_type_context = outer_this;
   p->enum_initializer = outer_enum;
   p->derived = outer_derived;

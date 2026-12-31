@@ -53,6 +53,18 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("class C {\n/** @param {string=} value */ set x(value){} }", {}, ["1051@2:5"]),
+    ("class C {\n/** @param {string} [value] */ set x(value){} }", {}, ["1051@2:5"]),
+    ("class C {\n/** @param {string | undefined} value */ set x(value){} }", {}, []),
+    ("class C {\n/** @param {?string} value */ set x(value){} }", {}, []),
+    ("class C {\n/** @param {string=} v */ set(v){} }", {}, []),
+    ("class C {\n/** @param {number=} v */ setX(v){} }", {}, []),
+    ("/** @typedef {number} X */\n/** @type {X} */ const a=1;", {}, []),
+    ("function f(){\n/** @typedef {number} X */\n/** @type {X} */ const a=\"x\";\n}", {}, ["2322@3:24"]),
+    ("/** @typedef {number} X */\nfunction f(){\n/** @typedef {string} X */\n/** @type {X} */ const a=\"x\";\n}\n/** @type {X} */ const b=1;", {}, []),
+    ("class A {\n/** @typedef {number} X */\n/** @param {X} x */ f(x){} }", {}, []),
+    ("/** @typedef {string} X */\n/** @type {X} */ const a=1;", {}, ["2322@2:24"]),
+    ("class C {\n/** @param {number=} a */ set f(a){} }", {}, ["1051@2:5"]),
     ("/** @typedef {{\n foo:\n *,\n bar:\n *\n }} T */", {}, ["1110@3:3", "1110@6:2"]),
     ("/** @typedef {{\n * foo:\n * *,\n * bar:\n * *\n * }} T */", {}, []),
     ("/** @typedef {{foo: ,bar: }} X */", {}, ["1110@1:21", "1110@1:27"]),

@@ -77,7 +77,7 @@ static const char *doc_template(Source *s, const char *at, const char *end, Node
         at++;
       }
       if (!depth) {
-        param->annotation = doc_type(s->arena, begin, at - 1);
+        param->annotation = doc_type(s, begin, at - 1);
       }
     }
     parse_append(head, tail, param);
