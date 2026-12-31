@@ -41,6 +41,18 @@ GROUPS['object-first'] = (
     {'classes.ts': 'class A { constructor(public value = 1) {} } '
                    'export function sum(x:number[]){return x[0]+new A().value}'},
     {'object-operands': js / 'operands.c'}, (js / 'object.c',))
+# When object.c owns the shared math globals, these helpers call its static
+# accessor as well as string-number's. Keep both console layouts distinct.
+GROUPS['object-console'] = (
+    {'pattern.js': 'const p = /a/; const key = "exec"; console.log(p[key]("a")[0]);',
+     'object-json.ts': 'class A {} console.log(new A().constructor.name);' + PROBES['console.ts']},
+    {'object-json': js / 'json.c', 'object-operators': js / 'operators.c',
+     'object-console': js / 'console.c', 'object-console-no-json': js / 'console.c',
+     'object-regexp': js / 'regexp.c', 'object-regexp-pattern': js / 'regexp-pattern.c'},
+    (js / 'object.c', js / 'string-number.c'))
+GROUPS['number-object'] = (
+    {'number-object.js': 'Math.random(); class A {} console.log(new A().constructor.name);'},
+    {'number-object': js / 'object.c'}, (js / 'string-number.c', js / 'math.c'))
 GROUPS['operands-first'] = (
     {'mixed.ts': mixed},
     {'operands-string-number': js / 'string-number.c',
