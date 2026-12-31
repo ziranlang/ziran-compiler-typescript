@@ -94,7 +94,15 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
       continue;
     }
     if (!strcmp(name, "type") || !strcmp(name, "satisfies")) {
-      contextual = 1;
+      /* A primitive annotation cannot supply parameter types. */
+      const char *first = doc_space(begin, close);
+      const char *last = doc_name(first, close);
+      const char *type = source_text(s->arena, first, last - first);
+      if (doc_space(last, close) != close ||
+          (strcmp(type, "number") && strcmp(type, "string") &&
+           strcmp(type, "boolean"))) {
+        contextual = 1;
+      }
     } else if (!strcmp(name, "this")) {
       receiver = 1;
     } else if (param) {
@@ -180,7 +188,14 @@ static Node *doc_type(Arena *arena, const char *begin, const char *end) {
   return type;
 }
 
-static Node *doc_tags(Parser *p, const char *start, const char *end, size_t *location) {
+typedef struct {
+  size_t satisfies_at, type_at, binding_at;
+  int initializer;
+  Node *type, *returns, *params;
+} DocAnnotation;
+
+static Node *doc_tags(Parser *p, const char *start, const char *end,
+                      DocAnnotation *doc) {
   Source *s = p->lex.source;
   Node *alias = NULL, *target = NULL;
   const char *at = start;
@@ -192,13 +207,16 @@ static Node *doc_tags(Parser *p, const char *start, const char *end, size_t *loc
     const char *after = doc_name(at, end);
     const char *name = source_text(s->arena, at, after - at);
     at = doc_space(after, end);
-    int define = !location && !strcmp(name, "typedef");
+    if (doc && !strcmp(name, "callback")) {
+      break;
+    }
+    int define = !doc && !strcmp(name, "typedef");
     if (define || !strcmp(name, "callback")) {
       alias = NULL;
     }
     int field = alias && (!strcmp(name, "property") || !strcmp(name, "prop"));
     if (at == end || *at != '{') {
-      if (location && !strcmp(name, "satisfies")) {
+      if (doc && !strcmp(name, "satisfies")) {
         source_syntax_diagnostic(s, (at == end ? after : at) - s->text,
                                  "TS1005: '{' expected.");
       }
@@ -209,9 +227,45 @@ static Node *doc_tags(Parser *p, const char *start, const char *end, size_t *loc
       break;
     }
     at = doc_space(close + 1, end);
-    if (location && !strcmp(name, "satisfies")) {
-      *location = tag + 1 - s->text;
+    if (doc && !strcmp(name, "satisfies")) {
+      doc->satisfies_at = tag + 1 - s->text;
       target = doc_type(s->arena, begin, close);
+    } else if (doc && !strcmp(name, "type")) {
+      doc->type_at = begin - s->text;
+      doc->type = doc_type(s->arena, begin, close);
+    } else if (doc && (!strcmp(name, "return") || !strcmp(name, "returns"))) {
+      doc->returns =
+          doc_type(s->arena, begin, close - (close > begin && close[-1] == '='));
+    } else if (doc && (!strcmp(name, "param") || !strcmp(name, "arg") ||
+                       !strcmp(name, "argument"))) {
+      const char *key = at + (at < end && *at == '[');
+      const char *last = doc_name(key, end), *parent = NULL;
+      while (last < end && *last == '.') {
+        parent = last;
+        last = doc_name(last + 1, end);
+      }
+      if (key == last) {
+        continue;
+      }
+      if (parent) {
+        Node *outer = doc->params;
+        while (outer && (strlen(outer->text) != (size_t)(parent - key) ||
+                         memcmp(outer->text, key, parent - key))) {
+          outer = outer->next;
+        }
+        if (!outer || (outer->annotation && outer->annotation->kind == N_TYPE_NAME &&
+                       strcmp(outer->annotation->text, "object") &&
+                       strcmp(outer->annotation->text, "Object"))) {
+          source_diagnostic(s, key - s->text,
+                            "TS8032: Qualified parameter name requires an enclosing "
+                            "object parameter.");
+        }
+      }
+      Node *param = source_node(s, N_PARAM, key - s->text);
+      param->text = source_text(s->arena, key, last - key);
+      param->annotation = doc_type(s->arena, begin, close);
+      param->next = doc->params;
+      doc->params = param;
     } else if (define || field) {
       int optional = field && at < end && *at == '[';
       if (optional) {
@@ -305,25 +359,79 @@ static int doc_excludes(Parser *p, Node *keys, const char *key, unsigned *budget
          strcmp(keys->text, key);
 }
 
+static const char *doc_primitive(Node *type) {
+  if (!type || type->kind != N_TYPE_NAME || type->items) {
+    return NULL;
+  }
+  if (!strcmp(type->text, "String") || !strcmp(type->text, "string")) {
+    return "string";
+  }
+  if (!strcmp(type->text, "Boolean") || !strcmp(type->text, "boolean")) {
+    return "boolean";
+  }
+  if (!strcmp(type->text, "Number") || !strcmp(type->text, "number")) {
+    return "number";
+  }
+  if (!strcmp(type->text, "undefined") || !strcmp(type->text, "null")) {
+    return type->text;
+  }
+  return NULL;
+}
+
+static int doc_incompatible(Parser *p, Node *value, Node *type, const char *actual,
+                            unsigned *budget) {
+  if (!*budget || !(type = doc_resolve(p, type))) {
+    return 0;
+  }
+  --*budget;
+  if (type->kind == N_TYPE_UNION) {
+    return doc_incompatible(p, value, type->a, actual, budget) &&
+           doc_incompatible(p, value, type->b, actual, budget);
+  }
+  if (type->kind == N_TYPE_LITERAL) {
+    if (type->flags == TOK_NUMBER) {
+      return value->kind != N_NUMBER || value->number != type->number;
+    }
+    if (type->flags == TOK_STRING) {
+      return value->kind != N_STRING || strcmp(value->text, type->text);
+    }
+    if (value->kind == N_BOOL) {
+      return strcmp(type->text, value->number ? "true" : "false");
+    }
+  }
+  const char *expected = doc_primitive(type);
+  return expected && strcmp(actual, expected);
+}
+
+static void doc_assignment(Parser *p, Node *value, Node *type, const char *actual,
+                           size_t location, int satisfies) {
+  unsigned budget = 256;
+  if (actual && doc_incompatible(p, value, type, actual, &budget)) {
+    source_diagnostic(
+        value->source, location,
+        satisfies ? "TS1360: Type '%s' does not satisfy the documented type."
+                  : "TS2322: Type '%s' is not assignable to the documented type.",
+        actual);
+  }
+}
+
+static const char *doc_literal(Node *value) {
+  if (!value) {
+    return NULL;
+  }
+  return value->kind == N_NUMBER   ? "number"
+         : value->kind == N_BOOL   ? "boolean"
+         : value->kind == N_STRING ? "string"
+                                   : NULL;
+}
+
 static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
                             unsigned depth, int optional) {
   if (!value || depth == 64 || !(type = doc_resolve(p, type))) {
     return;
   }
   if (value->kind != N_OBJECT) {
-    const char *actual = value->kind == N_NUMBER   ? "number"
-                         : value->kind == N_BOOL   ? "boolean"
-                         : value->kind == N_STRING ? "string"
-                                                   : NULL;
-    if (actual && type->kind == N_TYPE_NAME && !type->items &&
-        (!strcmp(type->text, "number") || !strcmp(type->text, "string") ||
-         !strcmp(type->text, "boolean")) &&
-        strcmp(type->text, actual)) {
-      source_diagnostic(value->source, location,
-                        depth ? "TS2322: Type '%s' is not assignable to type '%s'."
-                              : "TS1360: Type '%s' does not satisfy type '%s'.",
-                        actual, type->text);
-    }
+    doc_assignment(p, value, type, doc_literal(value), location, !depth);
     return;
   }
   Node *keys = NULL;
@@ -412,14 +520,133 @@ static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
   }
 }
 
-static void doc_satisfies(Parser *p, Node *value, size_t offset) {
-  if (offset && value) {
-    const char *start = value->source->text + offset;
-    const char *end = strstr(start, "*/");
-    if (end) {
-      size_t location = 0;
-      Node *target = doc_tags(p, start, end, &location);
-      doc_check_value(p, value, target, location, 0, 0);
+/* Parameter writes and returns belong to the enclosing function only. */
+static void doc_function_body(Parser *p, Node *fn, Node *body, Node *signature,
+                              DocAnnotation *doc) {
+  Node *result = doc->returns ? doc->returns : signature ? signature->a : NULL;
+  if (!body || (!result && !doc->params)) {
+    return;
+  }
+  if (body->kind == N_BLOCK) {
+    for (Node *stmt = body->items; stmt; stmt = stmt->next) {
+      doc_function_body(p, fn, stmt, signature, doc);
+    }
+    return;
+  }
+  if (body->kind == N_IF) {
+    doc_function_body(p, fn, body->b, signature, doc);
+    doc_function_body(p, fn, body->c, signature, doc);
+    return;
+  }
+  if (body->kind == N_EXPR && body->a && body->a->kind == N_BINARY &&
+      !strcmp(body->a->text, "=")) {
+    Node *left = body->a->a;
+    if (left->kind == N_GET && left->a->kind == N_NAME) {
+      for (Node *tag = doc->params; tag; tag = tag->next) {
+        Node *type = doc_resolve(p, tag->annotation);
+        if (!strcmp(tag->text, left->a->text) && type && type->kind == N_TYPE_NAME &&
+            (!strcmp(type->text, "Object") || !strcmp(type->text, "Record")) &&
+            type->items && type->items->kind == N_TYPE_NAME &&
+            !strcmp(type->items->text, "string")) {
+          doc_check_value(p, body->a->b, type->items->next, left->start, 1, 0);
+        }
+      }
+    }
+    return;
+  }
+  if (!result || (body->kind != N_RETURN && body != fn->a)) {
+    return;
+  }
+  Node *value = body->kind == N_RETURN ? body->a : body;
+  if (!value) {
+    return;
+  }
+  /* An incompatible block-bodied function expression fails assignment at
+   * the binding. A concise arrow is checked at its expression instead. */
+  size_t at = doc->initializer && signature && !doc->returns && body->kind == N_RETURN
+                  ? doc->binding_at
+                  : body->start;
+  if (value->kind == N_NAME) {
+    Node *formal = signature ? signature->items : NULL;
+    for (Node *param = fn->items; param; param = param->next) {
+      if (param->a->kind == N_NAME && !strcmp(param->a->text, value->text)) {
+        Node *tag = doc->params;
+        while (tag && strcmp(tag->text, value->text)) {
+          tag = tag->next;
+        }
+        Node *type = tag ? tag->annotation : formal ? formal->annotation : NULL;
+        doc_assignment(p, value, result, doc_primitive(doc_resolve(p, type)), at, 0);
+        return;
+      }
+      if (formal) {
+        formal = formal->next;
+      }
     }
   }
+  doc_check_value(p, value, result, at, 1, 0);
+}
+
+typedef enum { DOC_EXPRESSION, DOC_INITIALIZER, DOC_FUNCTION } DocContext;
+
+/* Only a leading comment annotates a declaration. An inline comment before
+ * parentheses is instead an expression assertion. */
+static void doc_annotation(Parser *p, Node *value, size_t offset, size_t location,
+                           DocContext context) {
+  if (!offset || !value) {
+    return;
+  }
+  Source *s = value->source;
+  if (context != DOC_EXPRESSION) {
+    size_t pos = offset - 3;
+    while (pos && (s->text[pos - 1] == ' ' || s->text[pos - 1] == '\t')) {
+      pos--;
+    }
+    if (pos && s->text[pos - 1] != '\r' && s->text[pos - 1] != '\n') {
+      return;
+    }
+  }
+  const char *start = s->text + offset, *end = strstr(start, "*/");
+  if (!end) {
+    return;
+  }
+  DocAnnotation doc = {0};
+  Node *target = doc_tags(p, start, end, &doc);
+  doc_check_value(p, value, target, doc.satisfies_at, 0, 0);
+  if (context == DOC_EXPRESSION) {
+    return;
+  }
+  Node *type = doc_resolve(p, doc.type);
+  if (value->kind != N_FUNCTION) {
+    doc_check_value(p, value, type, location, 1, 0);
+    return;
+  }
+  if (value->flags & F_CLASS) {
+    return;
+  }
+  if (type && (doc_primitive(type) || (type->kind == N_TYPE_OBJECT && !type->a))) {
+    if (context == DOC_FUNCTION) {
+      source_diagnostic(s, doc.type_at,
+                        "TS8030: The type of a function declaration must match the "
+                        "function's signature.");
+    } else if (doc_primitive(type)) {
+      Node *body = value->a;
+      if (body && body->kind == N_BLOCK && body->items && !body->items->next &&
+          body->items->kind == N_RETURN) {
+        body = body->items->a;
+      }
+      const char *returned = doc_literal(body);
+      if ((value->flags & F_ARROW) && returned &&
+          !strcmp(returned, doc_primitive(type))) {
+        location = value->start;
+      }
+      doc_assignment(p, value, type, "function", location, 0);
+    }
+  }
+  if (type && type->kind == N_TYPE_OBJECT) {
+    type = type->a;
+  }
+  Node *signature = type && type->kind == N_TYPE_FUNCTION && !type->next ? type : NULL;
+  doc.binding_at = location;
+  doc.initializer = context == DOC_INITIALIZER;
+  doc_function_body(p, value, value->a, signature, &doc);
 }

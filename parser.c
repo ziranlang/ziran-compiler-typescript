@@ -2088,7 +2088,7 @@ static Node *primary(Parser *p) {
     lex_next(l);
     size_t inner = l->token.start;
     n = parse_expression(p, 1);
-    doc_satisfies(p, n, doc);
+    doc_annotation(p, n, doc, 0, DOC_EXPRESSION);
     if (n->kind == N_BINARY && n->a->kind == N_FUNCTION && (n->a->flags & F_ARROW) &&
         n->a->a->kind == N_BLOCK && n->a->start == inner &&
         parse_precedence(n->text) > 2 && p->syntax_error && token_is(l, ")")) {
@@ -2196,6 +2196,7 @@ static Node *primary(Parser *p) {
                             modifier);
         }
       }
+      size_t property_doc = l->js_mode == JS_CHECKED ? l->jsdoc : 0;
       Node *prop = make(p, N_PROPERTY);
       int async_method = member_prefix(l, "async");
       int generator = token_take(l, "*");
@@ -2264,6 +2265,7 @@ static Node *primary(Parser *p) {
           continue;
         }
         prop->a = parse_expression(p, 2);
+        doc_annotation(p, prop->a, property_doc, prop->name_start, DOC_INITIALIZER);
         if (prop->a->kind == N_FUNCTION && !prop->a->text) {
           prop->a->name_start = prop->start;
         }
@@ -4598,11 +4600,18 @@ Node *parse_statement(Parser *p) {
   Node *result = parse_statement_body(p);
   if (p->lex.js_mode == JS_CHECKED && result) {
     if (result->kind == N_FUNCTION) {
+      doc_annotation(p, result, doc, result->start, DOC_FUNCTION);
       jsdoc_declaration(result, doc, 0);
+    } else if (result->kind == N_EXPR && result->a && result->a->kind == N_BINARY &&
+               !strcmp(result->a->text, "=") &&
+               (result->a->a->kind == N_GET || result->a->a->kind == N_INDEX)) {
+      doc_annotation(p, result->a->b, doc, result->a->a->start, DOC_INITIALIZER);
     } else if (result->kind == N_VARIABLES) {
       for (Node *binding = result->items; binding; binding = binding->next) {
         if (binding == result->items) {
-          doc_satisfies(p, binding->b, doc);
+          doc_annotation(p, binding->b, doc,
+                         binding->a ? binding->a->start : binding->start,
+                         DOC_INITIALIZER);
         }
         jsdoc_declaration(binding->b, binding == result->items ? doc : 0, 0);
       }
