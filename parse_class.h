@@ -1866,6 +1866,11 @@ static Node *inherited_parameter(Node *base, Node *param, size_t index,
  * A local value, including a later declaration, uses the ordinary constructor
  * protocol. A host library can also be imported by a relative path. */
 static int imported_class_adapter(Parser *p, Node *base) {
+  /* A preserved JSX project's imported base is a TypeScript constructor.
+   * Only native component libraries use the host extend protocol. */
+  if (p->lex.source->arena->jsx_preserve) {
+    return 0;
+  }
   while (base->kind == N_GET) {
     base = base->a;
   }

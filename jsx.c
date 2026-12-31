@@ -110,6 +110,10 @@ static const char *tag_name(Parser *p, Node *element) {
     return name;
   }
   Node *path = NULL;
+  if (element && !strcmp(name, "this")) {
+    path = source_node(l->source, N_NAME, start);
+    path->text = name;
+  }
   while (token_take(l, ".")) {
     if (element && !path) {
       path = source_node(l->source, N_NAME, start);
