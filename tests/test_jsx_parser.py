@@ -1,0 +1,48 @@
+"""Run with the SDK compiler path as the sole argument."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+CASES = [
+    (r'<div title="a\" />', None),
+    ('<div title="one\ntwo" />', None),
+    ('<div title={"one\\ntwo"} />', None),
+    ('<div icon=<span /> body=<><div /><span /></> />', None),
+    ('<div>&gt; {"}"} <span /><span /></div>', None),
+    ('<div attr= />', 'TS1145'),
+    ('<div attr={...x} />', 'TS1109'),
+    ('<div attr={} />', 'TS17000'),
+    ('<div><span></div>', 'TS17008'),
+    ('<div></span>', 'TS17002'),
+    ('<>text</span>', 'TS17015'),
+    ('<>text', 'TS17014'),
+    ('<div>></div>', 'TS1382'),
+    ('<div>{42}}</div>', 'TS1381'),
+    ('<div /> /* gap */ <span />', 'TS2657'),
+    ('<div>{ </div>', 'TS1109'),
+    ('<div attr={1, 2} />', 'TS2695'),
+]
+
+
+def check(compiler):
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / 'example.tsx'
+        for source, expected in CASES:
+            path.write_text(source)
+            result = subprocess.run([compiler, 'check', path.name], cwd=directory,
+                                    env=dict(os.environ, ZIRAN_ROOT=str(compiler.parents[1])),
+                                    text=True, capture_output=True, timeout=10)
+            output = result.stderr + result.stdout
+            codes = re.findall(r'\b(TS\d+):', output)
+            if expected is None:
+                assert result.returncode == 0, (source, output)
+            else:
+                assert result.returncode > 0 and codes[:1] == [expected], (source, output)
+
+
+if __name__ == '__main__':
+    check(Path(sys.argv[1]).resolve())

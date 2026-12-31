@@ -160,16 +160,56 @@ static void check_shape(const Node *parent, const Node *child) {
   }
 }
 
-Node *parse_jsx(Parser *p) {
+/* JSX attribute quotes delimit raw text, including backslashes and newlines.
+ * Only the token after '=' uses this rule. Braces switch back to JavaScript. */
+static int attribute_literal(Source *s, Token *t) {
+  char quote = s->text[t->start];
+  if (quote != '\'' && quote != '"') {
+    return 0;
+  }
+  size_t from = t->start + 1;
+  const char *end = memchr(s->text + from, quote, s->length - from);
+  if (!end) {
+    source_syntax_error(s, t->start, "TS1002: Unterminated string literal.");
+  }
+  t->kind = TOK_STRING;
+  t->text_length = end - (s->text + from);
+  t->text = source_text(s->arena, s->text + from, t->text_length);
+  t->end = from + t->text_length + 1;
+  return 1;
+}
+
+static _Noreturn void missing_close(Node *n) {
+  if (!*n->text) {
+    source_syntax_error(n->source, n->start,
+                        "TS17014: JSX fragment has no corresponding closing tag.");
+  }
+  source_syntax_error(n->source, n->start,
+                      "TS17008: JSX element '%s' has no corresponding closing tag.",
+                      n->text);
+}
+
+static Node *element(Parser *p, Node *parent, Node *root) {
   Lexer *l = &p->lex;
   Source *s = l->source;
   Node *n = source_node(s, N_JSX, l->token.start);
+  if (!root) {
+    root = n;
+  }
   token_expect(l, "<");
+  if (token_is(l, "/")) {
+    source_syntax_error(s, n->start, "TS1128: Declaration or statement expected.");
+  }
+  if (token_is(l, ":") || token_is(l, ".")) {
+    source_syntax_error(s, n->start, "TS1109: Expression expected.");
+  }
   n->text = tag_name(p, n);
   Node *tail = NULL;
-  while (!token_is(l, ">") && !token_is(l, "/")) {
+  /* A shift operator in JavaScript is a tag terminator followed by JSX text. */
+  while ((l->token.kind == TOK_END || s->text[l->token.start] != '>') &&
+         !token_is(l, "/")) {
     if (l->token.kind == TOK_END) {
-      source_error(s, n->start, "unterminated JSX element");
+      missing_close(n);
     }
     Node *prop = source_node(s, N_PROPERTY, l->token.start);
     if (token_take(l, "{")) {
@@ -181,17 +221,49 @@ Node *parse_jsx(Parser *p) {
       parse_append(&n->items, &tail, prop);
       continue;
     }
+    if (l->token.kind != TOK_NAME) {
+      source_syntax_error(s, l->token.start, "TS1003: Identifier expected.");
+    }
     prop->text = attribute_name(p);
-    if (token_take(l, "=")) {
+    if (token_is(l, "=")) {
+      static const LexerRules quotes = {.symbol = attribute_literal};
+      const LexerRules *prior = l->rules;
+      l->rules = &quotes;
+      lex_next(l);
+      l->rules = prior;
       if (l->token.kind == TOK_STRING) {
         prop->a = source_node(s, N_STRING, l->token.start);
         jsx_literal(s, prop->a, l->token.text, l->token.text_length);
         lex_next(l);
-      } else {
-        token_expect(l, "{");
-        prop->a = parse_expression(p, 2);
+      } else if (token_is(l, "<")) {
+        prop->a = element(p, NULL, NULL);
+        lex_next(l);
+      } else if (token_take(l, "{")) {
+        if (token_is(l, "...")) {
+          source_syntax_error(s, l->token.start, "TS1109: Expression expected.");
+        }
+        if (token_is(l, "}")) {
+          source_diagnostic(
+              s, prop->start,
+              "TS17000: JSX attributes must only be assigned a non-empty expression.");
+          prop->a = source_node(s, N_EMPTY, l->token.start);
+        } else {
+          prop->a = parse_expression(p, 1);
+        }
         prop->flags |= F_THUNK;
-        token_expect(l, "}");
+        if (!token_take(l, "}")) {
+          source_syntax_diagnostic(s, l->token.start, "TS1005: '}' expected.");
+          if (token_is(l, ";") || l->token.kind == TOK_END) {
+            missing_close(root);
+          }
+        }
+      } else {
+        source_syntax_diagnostic(s, l->token.start,
+                                 "TS1145: '{' or JSX element expected.");
+        prop->a = source_node(s, N_EMPTY, l->token.start);
+        if (token_is(l, "}")) {
+          lex_next(l);
+        }
       }
     } else {
       prop->a = source_node(s, N_BOOL, prop->start);
@@ -201,26 +273,35 @@ Node *parse_jsx(Parser *p) {
   }
   if (token_take(l, "/")) {
     if (!token_is(l, ">")) {
-      source_error(s, l->token.start, "expected JSX '/>'");
+      source_syntax_error(s, l->token.start, "TS1005: '>' expected.");
     }
     l->at = l->token.end;
     return n;
   }
-  size_t at = l->token.end;
+  size_t at = l->token.start + 1;
   Node *children = NULL, *last = NULL;
   for (;;) {
     if (at >= s->length) {
-      source_error(s, n->start, "unterminated JSX element %s", n->text);
+      missing_close(root);
     }
     if (s->text[at] == '<' && at + 1 < s->length && s->text[at + 1] == '/') {
       l->at = at + 2;
       lex_next(l);
       const char *close = tag_name(p, NULL);
       if (strcmp(close, n->text)) {
-        source_error(s, at, "expected closing JSX tag %s", n->text);
+        if (!*n->text) {
+          source_syntax_error(
+              s, at, "TS17015: Expected corresponding closing tag for JSX fragment.");
+        }
+        if (parent && !strcmp(parent->text, close)) {
+          missing_close(n);
+        }
+        source_syntax_diagnostic(
+            s, at, "TS17002: Expected corresponding JSX closing tag for '%s'.",
+            n->text);
       }
       if (!token_is(l, ">")) {
-        source_error(s, l->token.start, "expected JSX '>'");
+        source_syntax_error(s, l->token.start, "TS1005: '>' expected.");
       }
       l->at = l->token.end;
       break;
@@ -228,7 +309,7 @@ Node *parse_jsx(Parser *p) {
     if (s->text[at] == '<') {
       l->at = at;
       lex_next(l);
-      Node *child = parse_jsx(p);
+      Node *child = element(p, n, root);
       check_shape(n, child);
       parse_append(&children, &last, child);
       at = l->at;
@@ -239,17 +320,31 @@ Node *parse_jsx(Parser *p) {
       lex_next(l);
       if (!token_is(l, "}")) {
         Node *expr = source_node(s, N_JSX_EXPR, at);
-        expr->a = parse_expression(p, 2);
+        if (token_is(l, "<") && l->token.end < s->length &&
+            s->text[l->token.end] == '/') {
+          source_syntax_error(s, l->token.start, "TS1109: Expression expected.");
+        }
+        expr->a = parse_expression(p, 1);
         parse_append(&children, &last, expr);
       }
       if (!token_is(l, "}")) {
-        source_error(s, l->token.start, "expected JSX '}'");
+        /* Resume as JSX text at the unexpected token. Retain an earlier
+         * unmatched opening tag if recovery reaches the end of the file. */
+        source_syntax_diagnostic(s, l->token.start, "TS1005: '}' expected.");
+        at = l->token.start;
+        continue;
       }
       at = l->token.end;
       continue;
     }
     size_t start = at;
     while (at < s->length && s->text[at] != '<' && s->text[at] != '{') {
+      if (s->text[at] == '}' || s->text[at] == '>') {
+        source_syntax_diagnostic(
+            s, at,
+            s->text[at] == '}' ? "TS1381: Unexpected token. Did you mean '&rbrace;'?"
+                               : "TS1382: Unexpected token. Did you mean '&gt;'?");
+      }
       at++;
     }
     char *text = jsx_text(s, start, at);
@@ -260,5 +355,26 @@ Node *parse_jsx(Parser *p) {
     }
   }
   n->a = children;
+  return n;
+}
+
+Node *parse_jsx(Parser *p) {
+  Node *n = element(p, NULL, NULL);
+  /* Only adjacent expression roots require a wrapper. Siblings inside a
+   * parent and JSX-valued attributes are parsed by element directly. */
+  Lexer next = p->lex;
+  lex_next(&next);
+  if (token_take(&next, "<")) {
+    int adjacent = token_is(&next, ">");
+    if (next.token.kind == TOK_NAME) {
+      lex_next(&next);
+      adjacent = token_is(&next, ">") || token_is(&next, "/") || token_is(&next, "{") ||
+                 next.token.kind == TOK_NAME;
+    }
+    if (adjacent) {
+      source_syntax_error(n->source, n->start,
+                          "TS2657: JSX expressions must have one parent element.");
+    }
+  }
   return n;
 }
