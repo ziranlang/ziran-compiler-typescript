@@ -137,10 +137,25 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
  * program tokens or publish diagnostics against the temporary source. */
 static Node *doc_type(Arena *arena, const char *begin, const char *end) {
   Source *s = source_alloc(arena, sizeof *s);
-  *s = (Source){.path = "jsdoc.ts",
-                .arena = arena,
-                .length = end - begin,
-                .text = source_text(arena, begin, end - begin)};
+  /* Closure-style Object.<K, V> denotes the same dictionary as Object<K, V>.
+   * Normalize only the opening generic delimiter, never string literals. */
+  begin = doc_space(begin, end);
+  char *text = source_text(arena, begin, end - begin);
+  for (char *line = text; *line; line++) {
+    if (*line == '\n' || *line == '\r') {
+      while (line[1] == ' ' || line[1] == '\t') {
+        line++;
+      }
+      if (line[1] == '*') {
+        line[1] = ' ';
+      }
+    }
+  }
+  if (end - begin >= 8 && !memcmp(text, "Object.<", 8)) {
+    text[6] = ' ';
+  }
+  *s =
+      (Source){.path = "jsdoc.ts", .arena = arena, .length = end - begin, .text = text};
   Parser parser = {.lex.source = s};
   jmp_buf trial, *saved = arena->trial;
   int silent = arena->trial_silent;
@@ -183,6 +198,10 @@ static Node *doc_tags(Parser *p, const char *start, const char *end, size_t *loc
     }
     int field = alias && (!strcmp(name, "property") || !strcmp(name, "prop"));
     if (at == end || *at != '{') {
+      if (location && !strcmp(name, "satisfies")) {
+        source_syntax_diagnostic(s, (at == end ? after : at) - s->text,
+                                 "TS1005: '{' expected.");
+      }
       continue;
     }
     const char *begin = at + 1, *close = doc_close(begin, end);
@@ -286,10 +305,25 @@ static int doc_excludes(Parser *p, Node *keys, const char *key, unsigned *budget
          strcmp(keys->text, key);
 }
 
-static void doc_object(Parser *p, Node *value, Node *type, size_t location,
-                       unsigned depth, int optional) {
-  if (!value || value->kind != N_OBJECT || depth == 64 ||
-      !(type = doc_resolve(p, type))) {
+static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
+                            unsigned depth, int optional) {
+  if (!value || depth == 64 || !(type = doc_resolve(p, type))) {
+    return;
+  }
+  if (value->kind != N_OBJECT) {
+    const char *actual = value->kind == N_NUMBER   ? "number"
+                         : value->kind == N_BOOL   ? "boolean"
+                         : value->kind == N_STRING ? "string"
+                                                   : NULL;
+    if (actual && type->kind == N_TYPE_NAME && !type->items &&
+        (!strcmp(type->text, "number") || !strcmp(type->text, "string") ||
+         !strcmp(type->text, "boolean")) &&
+        strcmp(type->text, actual)) {
+      source_diagnostic(value->source, location,
+                        depth ? "TS2322: Type '%s' is not assignable to type '%s'."
+                              : "TS1360: Type '%s' does not satisfy type '%s'.",
+                        actual, type->text);
+    }
     return;
   }
   Node *keys = NULL;
@@ -299,47 +333,55 @@ static void doc_object(Parser *p, Node *value, Node *type, size_t location,
       if (!optional && strcmp(type->text, "Readonly")) {
         optional = !strcmp(type->text, "Partial") ? 1 : -1;
       }
-      doc_object(p, value, type->items, location, depth + 1, optional);
+      doc_check_value(p, value, type->items, location, depth + 1, optional);
       return;
     }
-    if (!strcmp(type->text, "Record") && type->items->next) {
+    if ((!strcmp(type->text, "Record") || !strcmp(type->text, "Object")) &&
+        type->items->next) {
       keys = type->items;
     }
   }
   if (!keys && (type->kind != N_TYPE_OBJECT || !type->items)) {
     return;
   }
+  size_t previous = value->source->arena->diagnostic_count;
   int complete = !keys && optional != 1;
   for (Node *prop = value->items; prop; prop = prop->next) {
-    if (prop->flags & F_SPREAD || (prop->b && prop->b->kind != N_STRING)) {
+    char number[48];
+    size_t length;
+    const char *key = literal_key(prop, number, &length);
+    if (!key || strlen(key) != length) {
       complete = 0;
       continue;
     }
     Node *member = type->items;
     if (keys) {
       unsigned budget = 256;
-      if (!doc_excludes(p, keys, prop->text, &budget)) {
-        doc_object(p, prop->a, keys->next, prop->name_start, depth + 1, 0);
+      if (!doc_excludes(p, keys, key, &budget)) {
+        doc_check_value(p, prop->a, keys->next, prop->name_start, depth + 1, 0);
         continue;
       }
     } else {
-      while (member && strcmp(member->text, prop->text)) {
+      while (member && strcmp(member->text, key)) {
         if (!strcmp(member->text, "[]") || member->flags & F_MAPPED) {
           return;
         }
         member = member->next;
       }
       if (member) {
-        doc_object(p, prop->a, member->annotation, prop->name_start, depth + 1, 0);
+        doc_check_value(p, prop->a, member->annotation, prop->name_start, depth + 1, 0);
         continue;
       }
     }
+    if (value->source->arena->diagnostic_count != previous) {
+      return;
+    }
     source_diagnostic(value->source, prop->name_start,
-                      "TS2353: Unknown property '%s' in object literal.", prop->text);
+                      "TS2353: Unknown property '%s' in object literal.", key);
     return;
   }
   /* A spread or dynamic key could supply any absent member. */
-  if (!complete) {
+  if (!complete || value->source->arena->diagnostic_count != previous) {
     return;
   }
   int missing = 0;
@@ -350,7 +392,9 @@ static void doc_object(Parser *p, Node *value, Node *type, size_t location,
       continue;
     }
     Node *prop = value->items;
-    while (prop && strcmp(prop->text, field->text)) {
+    char number[48];
+    size_t length;
+    while (prop && strcmp(literal_key(prop, number, &length), field->text)) {
       prop = prop->next;
     }
     if (!prop) {
@@ -369,13 +413,13 @@ static void doc_object(Parser *p, Node *value, Node *type, size_t location,
 }
 
 static void doc_satisfies(Parser *p, Node *value, size_t offset) {
-  if (offset && value && value->kind == N_OBJECT) {
+  if (offset && value) {
     const char *start = value->source->text + offset;
     const char *end = strstr(start, "*/");
     if (end) {
       size_t location = 0;
       Node *target = doc_tags(p, start, end, &location);
-      doc_object(p, value, target, location, 0, 0);
+      doc_check_value(p, value, target, location, 0, 0);
     }
   }
 }
