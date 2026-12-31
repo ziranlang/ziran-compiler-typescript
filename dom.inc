@@ -1817,6 +1817,10 @@
 {"GPUSupportedFeatures", 0, "ReadonlySet<string>"},
 {"WGSLLanguageFeatures", 0, "ReadonlySet<string>"},
 {"EventListener", 0, "(evt: Event) => void"},
+{"ErrorCallback", 0, "(err: DOMException) => void"},
+{"FileCallback", 0, "(file: File) => void"},
+{"FileSystemEntriesCallback", 0, "(entries: FileSystemEntry[]) => void"},
+{"FileSystemEntryCallback", 0, "(entry: FileSystemEntry) => void"},
 {"OnErrorEventHandlerNonNull", 0, "(event: string | Event, source?: string | undefined, lineno?: number | undefined, colno?: number | undefined, error?: Error | undefined) => any"},
 {"ViewTransitionUpdateCallback", 0, "() => any"},
 {"VideoFrameRequestCallback", 0, "(now: number, metadata: VideoFrameCallbackMetadata) => void"},
@@ -2262,6 +2266,11 @@
 },
 {"Body", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>;}"},
 {"ImportMeta", LIBRARY_ALIAS, "{url: string; resolve(specifier: string): string;}"},
+{"FileSystem", LIBRARY_ALIAS, "{readonly name: string; readonly root: FileSystemDirectoryEntry;}"},
+{"FileSystemEntry", LIBRARY_ALIAS, "{readonly filesystem: FileSystem; readonly fullPath: string; readonly isDirectory: boolean; readonly isFile: boolean; readonly name: string; getParent(successCallback?: FileSystemEntryCallback, errorCallback?: ErrorCallback): void;}"},
+{"FileSystemDirectoryEntry", LIBRARY_ALIAS, "{readonly filesystem: FileSystem; readonly fullPath: string; readonly isDirectory: boolean; readonly isFile: boolean; readonly name: string; getParent(successCallback?: FileSystemEntryCallback, errorCallback?: ErrorCallback): void; createReader(): FileSystemDirectoryReader; getDirectory(path?: string | null, options?: FileSystemFlags, successCallback?: FileSystemEntryCallback, errorCallback?: ErrorCallback): void; getFile(path?: string | null, options?: FileSystemFlags, successCallback?: FileSystemEntryCallback, errorCallback?: ErrorCallback): void;}"},
+{"FileSystemFileEntry", LIBRARY_ALIAS, "{readonly filesystem: FileSystem; readonly fullPath: string; readonly isDirectory: boolean; readonly isFile: boolean; readonly name: string; getParent(successCallback?: FileSystemEntryCallback, errorCallback?: ErrorCallback): void; file(successCallback: FileCallback, errorCallback?: ErrorCallback): void;}"},
+{"FileSystemDirectoryReader", LIBRARY_ALIAS, "{readEntries(successCallback: FileSystemEntriesCallback, errorCallback?: ErrorCallback): void;}"},
 {"Headers", LIBRARY_ALIAS, "{append(name: string, value: string): void; delete(name: string): void; get(name: string): string | null; getSetCookie(): string[]; has(name: string): boolean; set(name: string, value: string): void; forEach(callbackfn: (value: string, key: string, parent: Headers) => void, thisArg?: any): void;}"},
 {"Response", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>; readonly headers: Headers; readonly ok: boolean; readonly redirected: boolean; readonly status: number; readonly statusText: string; readonly type: ResponseType; readonly url: string; clone(): Response;}"},
 {"ReadableStream", LIBRARY_ALIAS, "<R = any>{readonly locked: boolean; cancel(reason?: any): Promise<void>; getReader(options: { mode: \"byob\" }): ReadableStreamBYOBReader; getReader(): ReadableStreamDefaultReader<R>; getReader(options?: ReadableStreamGetReaderOptions): ReadableStreamReader<R>; pipeThrough<T>(transform: ReadableWritablePair<T, R>, options?: StreamPipeOptions): ReadableStream<T>; pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void>; tee(): [ReadableStream<R>, ReadableStream<R>];}"},
@@ -5834,7 +5843,34 @@
     "performanceTime?: number;"
     "}"
 },
-{"AuthenticationExtensionsLargeBlobInputsJSON", 0,
+{"AuthenticationExtensionsClientInputs", LIBRARY_ALIAS,
+    "{"
+    "appid?: string;"
+    "credProps?: boolean;"
+    "credentialProtectionPolicy?: string;"
+    "enforceCredentialProtectionPolicy?: boolean;"
+    "hmacCreateSecret?: boolean;"
+    "largeBlob?: AuthenticationExtensionsLargeBlobInputs;"
+    "minPinLength?: boolean;"
+    "prf?: AuthenticationExtensionsPRFInputs;"
+    "}"
+},
+{"AuthenticationExtensionsClientInputsJSON", LIBRARY_ALIAS,
+    "{"
+    "appid?: string;"
+    "credProps?: boolean;"
+    "largeBlob?: AuthenticationExtensionsLargeBlobInputsJSON;"
+    "prf?: AuthenticationExtensionsPRFInputsJSON;"
+    "}"
+},
+{"AuthenticationExtensionsLargeBlobInputs", LIBRARY_ALIAS,
+    "{"
+    "read?: boolean;"
+    "support?: string;"
+    "write?: BufferSource;"
+    "}"
+},
+{"AuthenticationExtensionsLargeBlobInputsJSON", LIBRARY_ALIAS,
     "{"
     "read?: boolean;"
     "support?: string;"
@@ -5848,7 +5884,25 @@
     "written?: boolean;"
     "}"
 },
-{"AuthenticationExtensionsPRFValuesJSON", 0,
+{"AuthenticationExtensionsPRFInputs", LIBRARY_ALIAS,
+    "{"
+    "eval?: AuthenticationExtensionsPRFValues;"
+    "evalByCredential?: Record<string, AuthenticationExtensionsPRFValues>;"
+    "}"
+},
+{"AuthenticationExtensionsPRFInputsJSON", LIBRARY_ALIAS,
+    "{"
+    "eval?: AuthenticationExtensionsPRFValuesJSON;"
+    "evalByCredential?: Record<string, AuthenticationExtensionsPRFValuesJSON>;"
+    "}"
+},
+{"AuthenticationExtensionsPRFValues", LIBRARY_ALIAS,
+    "{"
+    "first: BufferSource;"
+    "second?: BufferSource;"
+    "}"
+},
+{"AuthenticationExtensionsPRFValuesJSON", LIBRARY_ALIAS,
     "{"
     "first: string;"
     "second?: string;"
@@ -6456,7 +6510,7 @@
     "keepExistingData?: boolean;"
     "}"
 },
-{"FileSystemFlags", 0,
+{"FileSystemFlags", LIBRARY_ALIAS,
     "{"
     "create?: boolean;"
     "exclusive?: boolean;"
@@ -7928,7 +7982,41 @@
     "[property: string]: string | string[] | number | null | (number | null)[] | undefined;"
     "}"
 },
-{"PublicKeyCredentialDescriptorJSON", 0,
+{"PublicKeyCredentialCreationOptions", LIBRARY_ALIAS,
+    "{"
+    "attestation?: \"none\" | \"direct\" | \"enterprise\" | \"indirect\";"
+    "authenticatorSelection?: AuthenticatorSelectionCriteria;"
+    "challenge: BufferSource;"
+    "excludeCredentials?: PublicKeyCredentialDescriptor[];"
+    "extensions?: AuthenticationExtensionsClientInputs;"
+    "pubKeyCredParams: PublicKeyCredentialParameters[];"
+    "rp: PublicKeyCredentialRpEntity;"
+    "timeout?: number;"
+    "user: PublicKeyCredentialUserEntity;"
+    "}"
+},
+{"PublicKeyCredentialCreationOptionsJSON", LIBRARY_ALIAS,
+    "{"
+    "attestation?: string;"
+    "authenticatorSelection?: AuthenticatorSelectionCriteria;"
+    "challenge: string;"
+    "excludeCredentials?: PublicKeyCredentialDescriptorJSON[];"
+    "extensions?: AuthenticationExtensionsClientInputsJSON;"
+    "hints?: (string)[];"
+    "pubKeyCredParams: PublicKeyCredentialParameters[];"
+    "rp: PublicKeyCredentialRpEntity;"
+    "timeout?: number;"
+    "user: PublicKeyCredentialUserEntityJSON;"
+    "}"
+},
+{"PublicKeyCredentialDescriptor", LIBRARY_ALIAS,
+    "{"
+    "id: BufferSource;"
+    "transports?: (\"internal\" | \"ble\" | \"hybrid\" | \"nfc\" | \"usb\")[];"
+    "type: \"public-key\";"
+    "}"
+},
+{"PublicKeyCredentialDescriptorJSON", LIBRARY_ALIAS,
     "{"
     "id: string;"
     "transports?: (string)[];"
@@ -7946,13 +8034,41 @@
     "type: \"public-key\";"
     "}"
 },
+{"PublicKeyCredentialRequestOptions", LIBRARY_ALIAS,
+    "{"
+    "allowCredentials?: PublicKeyCredentialDescriptor[];"
+    "challenge: BufferSource;"
+    "extensions?: AuthenticationExtensionsClientInputs;"
+    "rpId?: string;"
+    "timeout?: number;"
+    "userVerification?: \"discouraged\" | \"preferred\" | \"required\";"
+    "}"
+},
+{"PublicKeyCredentialRequestOptionsJSON", LIBRARY_ALIAS,
+    "{"
+    "allowCredentials?: PublicKeyCredentialDescriptorJSON[];"
+    "challenge: string;"
+    "extensions?: AuthenticationExtensionsClientInputsJSON;"
+    "hints?: (string)[];"
+    "rpId?: string;"
+    "timeout?: number;"
+    "userVerification?: string;"
+    "}"
+},
 {"PublicKeyCredentialRpEntity", 0,
     "{"
     "id?: string;"
     "name: string;"
     "}"
 },
-{"PublicKeyCredentialUserEntityJSON", 0,
+{"PublicKeyCredentialUserEntity", LIBRARY_ALIAS,
+    "{"
+    "displayName: string;"
+    "id: BufferSource;"
+    "name: string;"
+    "}"
+},
+{"PublicKeyCredentialUserEntityJSON", LIBRARY_ALIAS,
     "{"
     "displayName: string;"
     "id: string;"
