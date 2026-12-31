@@ -35,6 +35,8 @@ EXPORTS = (
 )
 # Java and Python require the exported lexer, expression and source parsers.
 REQUIRES = ()
+# JSX entity decoding uses the shared HTML module, outside frontend link order.
+MODULE_IMPORTS = {"modules/text/html/document.h": ("html_terminated_reference",)}
 PORTABLE_REQUIRES = REQUIRES
 USES_TREE = True
 USES_JVM = False

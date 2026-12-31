@@ -4,7 +4,9 @@ The TypeScript and JavaScript host frontend builds independently into
 `libziran-typescript.a`. It contains the lexer, parser, type syntax, JSX and
 library declarations. It exports the shared lexer, expression parser and
 `source_parse`, which the [Java](../java/) and [Python](../python/) packages
-require. It requires no other frontend.
+require. It requires no other frontend. JSX entity decoding imports
+`html_terminated_reference` from `modules/text/html`. The package receipt checks
+this symbol and its declaring header. The tree checker resolves JSX renderers.
 
 Use this compiler checkout and its pinned SDK dependencies, with Git, Python
 3.12+, Make, a GNU11 C compiler, `ar` and `nm` available:
