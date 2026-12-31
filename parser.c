@@ -1254,6 +1254,7 @@ static int predefined_type_name(Lexer *l) {
 
 static void call_arguments(Parser *, Node *);
 #include "parse_jsdoc.h"
+#include "parse_js_exports.h"
 #include "parse_class.h"
 
 static void contextual_eval(Parser *, Node *call);
@@ -6277,6 +6278,9 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
     Node *item = statement_list_item(&p);
     prologue = prologue && parse_directive(&p, item);
     parse_append(&root->items, &tail, item);
+  }
+  if (p.lex.js_mode == JS_CHECKED) {
+    js_check_exports(root);
   }
   /* Imports and exports anywhere at top level change the strict-mode
    * context even for declarations preceding the first module marker. */
