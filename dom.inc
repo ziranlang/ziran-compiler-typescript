@@ -1839,6 +1839,14 @@
     "handleEvent(object: Event): void;"
     "}"
 },
+{"CryptoKey", 0,
+    "{"
+    "readonly algorithm: KeyAlgorithm;"
+    "readonly extractable: boolean;"
+    "readonly type: KeyType;"
+    "readonly usages: KeyUsage[];"
+    "}"
+},
 {"EventTarget", 0,
     "{"
     "addEventListener(type: string, callback: EventListenerOrEventListenerObject | null, options?: AddEventListenerOptions | boolean): void;"
@@ -5647,25 +5655,46 @@
     "sortingCode?: string;"
     "}"
 },
-{"AesDerivedKeyParams", 0,
+{"AesCbcParams", LIBRARY_ALIAS,
+    "{"
+    "iv: BufferSource;"
+    "name: string;"
+    "}"
+},
+{"AesCtrParams", LIBRARY_ALIAS,
+    "{"
+    "counter: BufferSource;"
+    "length: number;"
+    "name: string;"
+    "}"
+},
+{"AesDerivedKeyParams", LIBRARY_ALIAS,
     "{"
     "length: number;"
     "name: string;"
     "}"
 },
-{"AesKeyAlgorithm", 0,
+{"AesGcmParams", LIBRARY_ALIAS,
+    "{"
+    "additionalData?: BufferSource;"
+    "iv: BufferSource;"
+    "tagLength?: number;"
+    "name: string;"
+    "}"
+},
+{"AesKeyAlgorithm", LIBRARY_ALIAS,
     "{"
     "length: number;"
     "name: string;"
     "}"
 },
-{"AesKeyGenParams", 0,
+{"AesKeyGenParams", LIBRARY_ALIAS,
     "{"
     "length: number;"
     "name: string;"
     "}"
 },
-{"Algorithm", 0,
+{"Algorithm", LIBRARY_ALIAS,
     "{"
     "name: string;"
     "}"
@@ -6286,21 +6315,33 @@
     "channelInterpretation?: \"discrete\" | \"speakers\";"
     "}"
 },
-{"EcKeyAlgorithm", 0,
+{"EcKeyAlgorithm", LIBRARY_ALIAS,
     "{"
     "namedCurve: string;"
     "name: string;"
     "}"
 },
-{"EcKeyGenParams", 0,
+{"EcKeyGenParams", LIBRARY_ALIAS,
     "{"
     "namedCurve: string;"
     "name: string;"
     "}"
 },
-{"EcKeyImportParams", 0,
+{"EcKeyImportParams", LIBRARY_ALIAS,
     "{"
     "namedCurve: string;"
+    "name: string;"
+    "}"
+},
+{"EcdhKeyDeriveParams", LIBRARY_ALIAS,
+    "{"
+    "public: CryptoKey;"
+    "name: string;"
+    "}"
+},
+{"EcdsaParams", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
     "name: string;"
     "}"
 },
@@ -7011,6 +7052,35 @@
     "composed?: boolean;"
     "}"
 },
+{"HkdfParams", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
+    "info: BufferSource;"
+    "salt: BufferSource;"
+    "name: string;"
+    "}"
+},
+{"HmacImportParams", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
+    "length?: number;"
+    "name: string;"
+    "}"
+},
+{"HmacKeyAlgorithm", LIBRARY_ALIAS,
+    "{"
+    "hash: KeyAlgorithm;"
+    "length: number;"
+    "name: string;"
+    "}"
+},
+{"HmacKeyGenParams", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
+    "length?: number;"
+    "name: string;"
+    "}"
+},
 {"IDBDatabaseInfo", 0,
     "{"
     "name?: string;"
@@ -7105,7 +7175,7 @@
     "composed?: boolean;"
     "}"
 },
-{"KeyAlgorithm", 0,
+{"KeyAlgorithm", LIBRARY_ALIAS,
     "{"
     "name: string;"
     "}"
@@ -7706,6 +7776,14 @@
     "id: string;"
     "label: string;"
     "selected?: boolean;"
+    "}"
+},
+{"Pbkdf2Params", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
+    "iterations: number;"
+    "salt: BufferSource;"
+    "name: string;"
     "}"
 },
 {"PerformanceObserverInit", 0,
@@ -8368,6 +8446,48 @@
     "statusText?: string;"
     "}"
 },
+{"RsaHashedImportParams", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
+    "name: string;"
+    "}"
+},
+{"RsaHashedKeyAlgorithm", LIBRARY_ALIAS,
+    "{"
+    "hash: KeyAlgorithm;"
+    "modulusLength: number;"
+    "publicExponent: BigInteger;"
+    "name: string;"
+    "}"
+},
+{"RsaHashedKeyGenParams", LIBRARY_ALIAS,
+    "{"
+    "hash: HashAlgorithmIdentifier;"
+    "modulusLength: number;"
+    "publicExponent: BigInteger;"
+    "name: string;"
+    "}"
+},
+{"RsaKeyAlgorithm", LIBRARY_ALIAS,
+    "{"
+    "modulusLength: number;"
+    "publicExponent: BigInteger;"
+    "name: string;"
+    "}"
+},
+{"RsaKeyGenParams", LIBRARY_ALIAS,
+    "{"
+    "modulusLength: number;"
+    "publicExponent: BigInteger;"
+    "name: string;"
+    "}"
+},
+{"RsaOaepParams", LIBRARY_ALIAS,
+    "{"
+    "label?: BufferSource;"
+    "name: string;"
+    "}"
+},
 {"RsaOtherPrimesInfo", 0,
     "{"
     "d?: string;"
@@ -8375,7 +8495,7 @@
     "t?: string;"
     "}"
 },
-{"RsaPssParams", 0,
+{"RsaPssParams", LIBRARY_ALIAS,
     "{"
     "saltLength: number;"
     "name: string;"
@@ -8974,8 +9094,10 @@
     "label: string;"
     "}"
 },
+{"AlgorithmIdentifier", 0, "Algorithm | string"},
 {"AllowSharedBufferSource", 0, "ArrayBufferLike | ArrayBufferView<ArrayBufferLike>"},
 {"AutoFillField", 0, "\"additional-name\" | \"address-level1\" | \"address-level2\" | \"address-level3\" | \"address-level4\" | \"address-line1\" | \"address-line2\" | \"address-line3\" | \"bday-day\" | \"bday-month\" | \"bday-year\" | \"cc-csc\" | \"cc-exp\" | \"cc-exp-month\" | \"cc-exp-year\" | \"cc-family-name\" | \"cc-given-name\" | \"cc-name\" | \"cc-number\" | \"cc-type\" | \"country\" | \"country-name\" | \"current-password\" | \"family-name\" | \"given-name\" | \"honorific-prefix\" | \"honorific-suffix\" | \"name\" | \"new-password\" | \"one-time-code\" | \"organization\" | \"postal-code\" | \"street-address\" | \"transaction-amount\" | \"transaction-currency\" | \"username\" | \"email\" | \"tel\" | \"tel-area-code\" | \"tel-country-code\" | \"tel-extension\" | \"tel-local\" | \"tel-local-prefix\" | \"tel-local-suffix\" | \"tel-national\" | \"home email\" | \"home tel\" | \"home tel-area-code\" | \"home tel-country-code\" | \"home tel-extension\" | \"home tel-local\" | \"home tel-local-prefix\" | \"home tel-local-suffix\" | \"home tel-national\" | \"mobile email\" | \"mobile tel\" | \"mobile tel-area-code\" | \"mobile tel-country-code\" | \"mobile tel-extension\" | \"mobile tel-local\" | \"mobile tel-local-prefix\" | \"mobile tel-local-suffix\" | \"mobile tel-national\" | \"work email\" | \"work tel\" | \"work tel-area-code\" | \"work tel-country-code\" | \"work tel-extension\" | \"work tel-local\" | \"work tel-local-prefix\" | \"work tel-local-suffix\" | \"work tel-national\""},
+{"BigInteger", 0, "Uint8Array<ArrayBuffer>"},
 {"BodyInit", 0, "ReadableStream | XMLHttpRequestBodyInit"},
 {"BufferSource", 0, "ArrayBufferView<ArrayBuffer> | ArrayBuffer"},
 {"CSSNumberish", 0, "number | CSSNumericValue"},
@@ -9013,6 +9135,7 @@
 {"GPUStencilValue", 0, "number"},
 {"GPUTextureUsageFlags", 0, "number"},
 {"HTMLOrSVGImageElement", 0, "HTMLImageElement | SVGImageElement"},
+{"HashAlgorithmIdentifier", 0, "AlgorithmIdentifier"},
 {"HeadersInit", 0, "[string, string][] | Record<string, string> | Headers"},
 {"IDBValidKey", LIBRARY_ALIAS, "number | string | Date | BufferSource | IDBValidKey[]"},
 {"ImageBitmapSource", 0, "CanvasImageSource | Blob | ImageData"},
