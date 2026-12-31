@@ -453,7 +453,7 @@ static Node *doc_type(Source *origin, const char *begin, const char *end) {
 typedef struct {
   size_t satisfies_at, type_at, binding_at;
   int initializer, unspecified_signature;
-  Node *type, *returns, *params;
+  Node *type, *returns, *params, *templates;
 } DocAnnotation;
 
 static Node *doc_union_name(Source *s, Node *type, const char *name) {
@@ -765,8 +765,19 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     }
   }
   for (Node *ref = s->jsdoc_references; ref && ref != prior; ref = ref->next) {
-    ref->a = p->doc_types;
+    for (Node *local = p->local_classes; local; local = local->next) {
+      if (local->a && !strcmp(local->text, ref->text)) {
+        ref->a = local;
+        break;
+      }
+    }
+    if (!ref->a) {
+      ref->a = p->doc_types;
+    }
     ref->type_parameters = decl_params ? decl_params : params;
+  }
+  if (doc) {
+    doc->templates = params;
   }
   return target;
 }
@@ -1170,6 +1181,17 @@ static void doc_annotation(Parser *p, Node *value, size_t offset, size_t locatio
   DocAnnotation doc = {0};
   Node *prior = s->jsdoc_references;
   Node *target = doc_tags(p, start, end, &doc);
+  /* The body has already been parsed. Its local documentation shares the
+   * function's template parameters, but sibling functions do not. */
+  if (doc.templates && value && value->kind == N_FUNCTION) {
+    for (Node *ref = prior; ref && ref->start >= value->start; ref = ref->next) {
+      for (Node *param = doc.templates; param; param = param->next) {
+        if (!strcmp(ref->text, param->text)) {
+          ref->type_parameters = param;
+        }
+      }
+    }
+  }
   if (context == DOC_FUNCTION && doc.type && doc.type->kind == N_TYPE_NAME) {
     for (Node *ref = s->jsdoc_references; ref && ref != prior; ref = ref->next) {
       if (ref->start == doc.type_at) {

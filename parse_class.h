@@ -2028,6 +2028,63 @@ static const char *class_base_name(Node *base) {
   return name;
 }
 
+/* A JSDoc heritage tag describes the actual extends clause. A computed
+ * base has no syntactic entity name to compare against the tag. */
+static void jsdoc_heritage(Source *s, size_t offset, Node *base) {
+  if (!offset || !base) {
+    return;
+  }
+  Node *root = base;
+  while (root && (root->kind == N_GET || root->kind == N_CALL)) {
+    root = root->a;
+  }
+  if (root && root->kind == N_NAME) {
+    Node *ref = source_node(s, N_NAME, root->start);
+    ref->a = root;
+    ref->text = root->text;
+    ref->next = s->jsdoc_references;
+    s->jsdoc_references = ref;
+  }
+  if (base->kind != N_NAME && base->kind != N_GET) {
+    return;
+  }
+  const char *actual = class_base_name(base);
+  const char *start = s->text + offset, *end = strstr(start, "*/");
+  if (!actual || !end) {
+    return;
+  }
+  const char *at = start;
+  while (at < end && (at = memchr(at, '@', end - at))) {
+    const char *tag = at++;
+    if (tag != start && tag[-1] != '*' && !isspace((unsigned char)tag[-1])) {
+      continue;
+    }
+    const char *after = doc_name(at, end);
+    if (!((after - at == 7 && !memcmp(at, "extends", 7)) ||
+          (after - at == 8 && !memcmp(at, "augments", 8)))) {
+      continue;
+    }
+    const char *name = doc_space(after, end);
+    if (name < end && *name == '{') {
+      name = doc_space(name + 1, end);
+    }
+    const char *last = doc_name(name, end);
+    while (last < end && *last == '.' && last + 1 < end && last[1] != '<') {
+      last = doc_name(last + 1, end);
+    }
+    size_t pos = (name == end ? after : name) - s->text;
+    if ((size_t)(last - name) != strlen(actual) || memcmp(name, actual, last - name)) {
+      source_diagnostic(s, pos,
+                        "TS8023: JSDoc '@%.*s' does not match the 'extends %s' clause.",
+                        (int)(after - at), at, actual);
+    }
+    if (last == name) {
+      source_range_diagnostic(s, pos, end - s->text, "TS1003: Identifier expected.");
+    }
+    at = last;
+  }
+}
+
 static Node *parse_class_impl(Parser *p, int declaration, int abstract,
                               Node **allocation) {
   Lexer *l = &p->lex;
@@ -2040,6 +2097,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     *allocation = factory;
   }
   Node *evaluation = NULL, *last_evaluation = NULL;
+  size_t class_doc = l->jsdoc;
   ClassDecorator *decorators = class_decorators(p, &evaluation, &last_evaluation);
   token_expect(l, "class");
   Node *name = NULL;
@@ -2141,6 +2199,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
       member->text = parse_name(p);
       base = member;
     }
+  }
+  if (js_class && l->js_mode == JS_CHECKED) {
+    jsdoc_heritage(l->source, class_doc, base);
   }
   if (base && base->kind == N_NAME) {
     for (Node *local = p->local_classes; local; local = local->next) {
