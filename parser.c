@@ -1247,20 +1247,6 @@ static int initializer_reads(Node *expr, const char *name, unsigned depth) {
          initializer_reads(expr->c, name, depth + 1);
 }
 
-/* Predefined type identifiers are legal value names. Only the reserved
- * keywords in this list cause a parse error at a type declaration. */
-int typescript_predefined_type(const char *name) {
-  static const char *const reserved[] = {
-      "any",       "number", "string",  "boolean", "symbol", "bigint", "object",
-      "undefined", "never",  "unknown", "void",    "null",   NULL};
-  for (size_t i = 0; reserved[i]; i++) {
-    if (!strcmp(name, reserved[i])) {
-      return 1;
-    }
-  }
-  return 0;
-}
-
 static int predefined_type_name(Lexer *l) {
   return !frontend_javascript_source(l->source) && l->token.kind == TOK_NAME &&
          typescript_predefined_type(l->token.text);
@@ -2949,54 +2935,6 @@ static void assignment_pattern(Parser *p, Node *pattern) {
     }
     parse_append(&pattern->items, &tail, part);
   }
-}
-
-/* Keep the class shape available to derived classes and the binder even
- * when the constructor lives inside its own lexical environment. */
-Node *parse_class_factory(Node *value) {
-  if (!value || (value->flags & F_CLASS)) {
-    return value;
-  }
-  if (value->kind != N_CALL || value->a->kind != N_FUNCTION ||
-      value->a->a->kind != N_BLOCK || !(value->a->a->flags & F_CLASS)) {
-    return NULL;
-  }
-  Node *first = value->a->a->items;
-  if (!(first->items->b->flags & F_CLASS)) {
-    first = first->next;
-  }
-  return first->items->b;
-}
-
-/* Base TypeScript constructors allocate their receiver before evaluating
- * parameter defaults. Derived constructors initialize it at super() instead. */
-Node *parse_class_receiver(Node *factory) {
-  if (!(factory->flags & F_CLASS) || !factory->a || factory->a->kind != N_BLOCK ||
-      frontend_javascript_source(factory->source)) {
-    return NULL;
-  }
-  Node *first = factory->a->items;
-  Node *binding = first && first->kind == N_VARIABLES ? first->items : NULL;
-  if (!binding || binding->next || binding->a->kind != N_NAME ||
-      strcmp(binding->a->text, "this") || !binding->b || binding->b->kind != N_CAST ||
-      !binding->b->a) {
-    return NULL;
-  }
-  /* Base-class allocation precedes parameter defaults. Optimized instance
-   * layouts and shared prototypes still allocate the same receiver here.
-   * A derived constructor must wait for its explicit super call. */
-  Node *value = binding->b->a;
-  if (value->kind == N_CAST) {
-    value = value->a;
-  }
-  if (value->kind != N_OBJECT &&
-      !(value->kind == N_UNARY && !strcmp(value->text, "[[ClassInstance]]")) &&
-      !(value->kind == N_CALL && value->a->kind == N_GET &&
-        !strcmp(value->a->text, "create") && value->a->a->kind == N_NAME &&
-        !strcmp(value->a->a->text, "Object"))) {
-    return NULL;
-  }
-  return first;
 }
 
 /* Inferred class names change the display name, never the private binding. */

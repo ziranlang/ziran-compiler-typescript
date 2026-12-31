@@ -2,12 +2,6 @@
  * fields, even when a field refers to a method declared later in the source. */
 #include "parse_private.h"
 
-static Node *class_node(Node *at, int kind, const char *text) {
-  Node *n = source_node(at->source, kind, at->start);
-  n->text = text;
-  return n;
-}
-
 /* Compiler-generated prototype and descriptor operations must not resolve
  * to a source declaration named Object. User expressions retain lexical lookup. */
 static Node *class_object(Node *at) {
@@ -158,22 +152,6 @@ static Node *accessor_definition(Node *member) {
   return expr;
 }
 
-/* A paired setter parameter and a static getter property both use the
- * inferred result type of the getter. */
-static Node *getter_type(Node *method) {
-  if (method->annotation) {
-    return method->annotation;
-  }
-  Node *index = class_node(method, N_TYPE_INDEX, NULL);
-  index->a = class_node(method, N_TYPE_OBJECT, NULL);
-  Node *prop = index->a->items = class_node(method, N_PROPERTY, "value");
-  prop->b = method;
-  prop->c = class_node(method, N_OBJECT, NULL);
-  index->b = class_node(method, N_TYPE_LITERAL, prop->text);
-  index->b->flags = TOK_STRING;
-  return index;
-}
-
 static void class_accessor(Node *member, const char *kind, Node *method) {
   int setter = !strcmp(kind, "set");
   Node *part = class_node(member, N_PROPERTY, kind);
@@ -222,36 +200,6 @@ static void pair_accessor_types(Node *member, int is_static) {
   }
   if (is_static) {
     member->annotation = getter_type(member->b);
-  }
-}
-
-/* Computed accessors retain separate runtime descriptors. Once both keys
- * resolve to the same literal or unique symbol, share their contextual type. */
-void parse_pair_computed_accessors(Node *getter, Node *setter) {
-  getter->flags &= ~F_READONLY;
-  if (setter->annotation) {
-    if (!getter->b->annotation) {
-      getter->b->annotation = setter->annotation;
-    }
-    return;
-  }
-  for (Node *part = setter->c->items; part; part = part->next) {
-    Node *method = part->a;
-    /* A decorated descriptor reads the replacement binding. Its initializer
-     * still owns the original signature and untyped setter parameter. */
-    if (method->kind == N_NAME && method->symbol && method->symbol->declaration &&
-        method->symbol->declaration->kind == N_BIND) {
-      method = method->symbol->declaration->b;
-    }
-    if (!strcmp(part->text, "set") && method && method->kind == N_FUNCTION &&
-        method->items) {
-      Node *value = method->items;
-      while (value->next) { /* A method on the prototype has its receiver first. */
-        value = value->next;
-      }
-      setter->annotation = value->annotation = getter_type(getter->b);
-      setter->flags &= ~F_OMITTED;
-    }
   }
 }
 

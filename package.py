@@ -18,18 +18,16 @@ GUEST_SOURCES = ()
 EXPORTS = (
     "compiler_parse_type", "frontend_library_type", "parse_assertion_type",
     "parse_binding_name", "parse_binding_type",
-    "parse_check_accessor", "parse_check_literal", "parse_class_factory",
-    "parse_class_receiver", "parse_constructor_parameters",
+    "parse_check_accessor", "parse_check_literal", "parse_constructor_parameters",
     "parse_declaration_parameters", "parse_directive", "parse_expected",
     "parse_expression", "parse_function_literal", "parse_heritage_type",
     "parse_infer_class_name", "parse_jsx", "parse_keyword", "parse_member_name",
-    "parse_name", "parse_pair_computed_accessors", "parse_parameters", "parse_pattern",
+    "parse_name", "parse_parameters", "parse_pattern",
     "parse_pattern_signature", "parse_property_name",
     "parse_reserved", "parse_resolution_mode", "parse_script_literal",
     "parse_semicolon", "parse_statement", "parse_strict_identifier", "parse_type",
     "parse_type_parameters", "signature_parameters",
     "source_parse", "source_parse_unit", "source_reexports",
-    "typescript_predefined_type",
 )
 # Java and Python require the exported expression and source parsers.
 REQUIRES = ()
