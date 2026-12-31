@@ -2267,6 +2267,9 @@ static Node *primary(Parser *p) {
         prop->a = parse_expression(p, 2);
         doc_annotation(p, prop->a, property_doc, prop->name_start, DOC_INITIALIZER,
                        NULL);
+        if (property_doc && prop->a->kind == N_FUNCTION) {
+          jsdoc_declaration(prop->a, property_doc, 0);
+        }
         if (prop->a->kind == N_FUNCTION && !prop->a->text) {
           prop->a->name_start = prop->start;
         }
@@ -2330,6 +2333,10 @@ static Node *primary(Parser *p) {
             prop->annotation = first->annotation;
           }
           accessors = 1;
+        }
+        if (property_doc && !accessor) {
+          doc_annotation(p, method, property_doc, prop->name_start, DOC_FUNCTION, NULL);
+          jsdoc_declaration(method, property_doc, 1);
         }
         prop->a = method;
       } else {
@@ -3753,6 +3760,18 @@ Node *parse_expression(Parser *p, int minimum) {
     binary->b =
         trailing_operand(p, level + (level == 2 || level == 14 ? 0 : 1), in_branch);
     p->for_head_depth = head;
+    /* Checked JS permits boolean constants and 0/1 as deliberate switches. */
+    if (l->js_mode == JS_CHECKED && (!strcmp(op, "||") || !strcmp(op, "&&"))) {
+      if (left->kind == N_NULL || (left->kind == N_STRING && !left->text_length)) {
+        source_diagnostic(l->source, expression_start,
+                          "TS2873: This kind of expression is always falsy.");
+      } else if (left->kind == N_STRING || left->kind == N_ARRAY ||
+                 left->kind == N_OBJECT ||
+                 (left->kind == N_NUMBER && left->number != 0 && left->number != 1)) {
+        source_diagnostic(l->source, expression_start,
+                          "TS2872: This kind of expression is always truthy.");
+      }
+    }
     if (!strcmp(op, "??") || !strcmp(op, "||") || !strcmp(op, "&&")) {
       for (int side = 0; side < 2; side++) {
         Node *operand = side ? binary->b : binary->a;

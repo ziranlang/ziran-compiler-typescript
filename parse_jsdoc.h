@@ -39,6 +39,19 @@ static const char *doc_close(const char *at, const char *end) {
   return at;
 }
 
+/* Neither the Function type nor its JSDoc spelling provides a contextual
+ * signature. A parenthesized parameter list after the name is trailing text. */
+static int doc_unspecified_signature(const char *first, const char *end) {
+  const char *last = doc_name(first, end);
+  const char *after = doc_space(last, end);
+  if (first < end && *first == '?' && doc_space(first + 1, end) == end) {
+    return 1;
+  }
+  return last - first == 8 &&
+         (!memcmp(first, "function", 8) || !memcmp(first, "Function", 8)) &&
+         (after == end || *after == '(');
+}
+
 static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   if (!fn) {
     return;
@@ -98,9 +111,10 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
       const char *first = doc_space(begin, close);
       const char *last = doc_name(first, close);
       const char *type = source_text(s->arena, first, last - first);
-      if (doc_space(last, close) != close ||
-          (strcmp(type, "number") && strcmp(type, "string") &&
-           strcmp(type, "boolean"))) {
+      if (!doc_unspecified_signature(first, close) &&
+          (doc_space(last, close) != close ||
+           (strcmp(type, "number") && strcmp(type, "string") &&
+            strcmp(type, "boolean")))) {
         contextual = 1;
       }
     } else if (!strcmp(name, "this")) {
@@ -192,7 +206,7 @@ static Node *doc_type(Arena *arena, const char *begin, const char *end) {
 
 typedef struct {
   size_t satisfies_at, type_at, binding_at;
-  int initializer;
+  int initializer, unspecified_signature;
   Node *type, *returns, *params;
 } DocAnnotation;
 
@@ -289,7 +303,17 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       doc->satisfies_at = tag + 1 - s->text;
       target = doc_type(s->arena, begin, close);
     } else if (doc && !strcmp(name, "type")) {
-      doc->type_at = begin - s->text;
+      const char *first = doc_space(begin, close);
+      doc->type_at = first - s->text;
+      doc->unspecified_signature = doc_unspecified_signature(first, close);
+      if (doc->unspecified_signature) {
+        const char *after = doc_space(doc_name(first, close), close);
+        if (*first == '?') {
+          source_diagnostic(s, close - s->text, "TS1110: Type expected.");
+        } else if (after < close) {
+          source_diagnostic(s, after - s->text, "TS1005: '}' expected.");
+        }
+      }
       doc->type = doc_type(s->arena, begin, close);
     } else if (doc && (!strcmp(name, "return") || !strcmp(name, "returns"))) {
       doc->returns =
@@ -780,7 +804,8 @@ static void doc_annotation(Parser *p, Node *value, size_t offset, size_t locatio
   if (value->flags & F_CLASS) {
     return;
   }
-  if (type && (doc_primitive(type) || (type->kind == N_TYPE_OBJECT && !type->a))) {
+  if (doc.unspecified_signature ||
+      (type && (doc_primitive(type) || (type->kind == N_TYPE_OBJECT && !type->a)))) {
     if (context == DOC_FUNCTION) {
       source_diagnostic(s, doc.type_at,
                         "TS8030: The type of a function declaration must match the "
