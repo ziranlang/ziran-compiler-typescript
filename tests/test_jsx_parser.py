@@ -44,5 +44,20 @@ def check(compiler):
                 assert result.returncode > 0 and codes[:1] == [expected], (source, output)
 
 
+def check_factory_signatures(compiler):
+    with tempfile.TemporaryDirectory() as directory:
+        for suffix in ['.d.ts', '.d.mts', '.d.cts', '.ts']:
+            path = Path(directory) / ('renderer' + suffix)
+            path.write_text('export function createElement(tag: string): void;')
+            result = subprocess.run([compiler, 'check', path.name], cwd=directory,
+                                    env=dict(os.environ, ZIRAN_ROOT=str(compiler.parents[1])),
+                                    text=True, capture_output=True, timeout=10)
+            if suffix == '.ts':
+                assert result.returncode > 0 and 'TS2391:' in result.stderr, result.stderr
+            else:
+                assert result.returncode == 0, result.stderr
+
+
 if __name__ == '__main__':
+    check_factory_signatures(Path(sys.argv[1]).resolve())
     check(Path(sys.argv[1]).resolve())

@@ -633,18 +633,25 @@ static Node *function(Parser *p, int declaration, int is_async) {
     }
   }
   if (declaration && n->text && !token_is(l, "{") && !token_is(l, "=>")) {
+    /* A declaration file supplies callable signatures without bodies, including
+     * factories exported by a JSX renderer without an explicit declare. */
+    const char *path = l->source->path;
+    size_t length = strlen(path);
+    int ambient = p->ambient || (length >= 5 && !strcmp(path + length - 5, ".d.ts")) ||
+                  (length >= 6 && (!strcmp(path + length - 6, ".d.mts") ||
+                                   !strcmp(path + length - 6, ".d.cts")));
     p->home = outer_home;
     p->this_type_context = outer_this;
     parse_semicolon(p);
     if (generator) {
       source_diagnostic(
           l->source, generator_start,
-          p->ambient
+          ambient
               ? "TS1221: Generators are not allowed in an ambient context."
               : "TS1222: An overload signature cannot be declared as a generator.");
     }
     signature_parameters(n->items, 0);
-    if (p->ambient && !n->annotation) {
+    if (ambient && !n->annotation) {
       source_diagnostic(
           l->source, name_start,
           "TS7010: '%s' lacks a return-type annotation and implicitly has an "
@@ -654,7 +661,7 @@ static Node *function(Parser *p, int declaration, int is_async) {
       n->annotation = source_node(n->source, N_TYPE_NAME, name_start);
       n->annotation->text = "any";
     }
-    if (p->ambient) {
+    if (ambient) {
       Node *name = source_node(n->source, N_NAME, n->start);
       name->text = n->text;
       n->kind = N_TYPE_FUNCTION;
