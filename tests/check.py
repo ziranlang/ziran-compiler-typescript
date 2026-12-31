@@ -492,6 +492,37 @@ def verify_check_js(compiler, output, env, results):
             actual = [f"{code}@{line}:{column}" for line, column, code in errors]
             if run.returncode != int(bool(expected)) or actual != expected:
                 raise AssertionError((text, options, expected, run.returncode, run.stderr))
+        # Only explicit JavaScript script roots share globals with this TS root.
+        entry = source.with_name("consumer.ts")
+        source.with_name("unlisted.js").write_text("const outside = 1;")
+        scripts = [
+            ("const x = 1;", "const y: number = x;", []),
+            ("const x = 1;", "const y: string = x;", ["2322"]),
+            ("const x = 1;", "x();", ["2349"]),
+            ("function helper() { return 1; }", "helper();", []),
+            ("function helper() { return 1; }", "const v: string = helper();", ["2322"]),
+            ("const handler = function(a,b,...rest) {};", "handler(true, '');", []),
+            ("function helper() { const hidden = 0; }", "hidden;", ["2304"]),
+            ("const x = 1;", "function f(x: string) { return x; }", []),
+            ("const x = 1;", "outside;", ["2304"]),
+            ("export const x = 1;", "x;", ["2304"]),
+            ("const x = 1; export {};", "x;", ["2304"]),
+            ("const x = 1; module.exports = x;", "x;", ["2304"]),
+            ("const x = 1; exports.x = x;", "x;", ["2304"]),
+            ("const x = require('./lib');", "x;", ["2304"]),
+        ]
+        config.write_text(json.dumps({"compilerOptions": dict(strict=True, checkJs=True,
+            allowJs=True, noEmit=True, lib=["ESNext"], types=[], target="ESNext",
+            module="ESNext", moduleResolution="bundler"), "files": [source.name, entry.name]}))
+        for js, ts, expected in scripts:
+            source.write_text(js + "\n")
+            entry.write_text(ts + "\n")
+            run = subprocess.run([str(compiler), "check", str(entry)], env=env,
+                                 capture_output=True, text=True)
+            actual = re.findall(r": TS(\d+):", run.stderr)
+            if run.returncode != int(bool(expected)) or actual != expected:
+                raise AssertionError((js, ts, expected, run.returncode, run.stderr))
+    results["jsScriptRoots"] = {"cases": len(scripts)}
     results["checkJs"] = {"cases": len(JS_CHECKS)}
 
 
