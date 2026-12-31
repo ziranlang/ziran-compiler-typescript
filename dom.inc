@@ -2238,6 +2238,21 @@
     "redirect(url: string | URL, options?: NavigationNavigateOptions): void;"
     "}"
 },
+{"Body", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>;}"},
+{"ImportMeta", LIBRARY_ALIAS, "{url: string; resolve(specifier: string): string;}"},
+{"Headers", LIBRARY_ALIAS, "{append(name: string, value: string): void; delete(name: string): void; get(name: string): string | null; getSetCookie(): string[]; has(name: string): boolean; set(name: string, value: string): void; forEach(callbackfn: (value: string, key: string, parent: Headers) => void, thisArg?: any): void;}"},
+{"Response", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>; readonly headers: Headers; readonly ok: boolean; readonly redirected: boolean; readonly status: number; readonly statusText: string; readonly type: ResponseType; readonly url: string; clone(): Response;}"},
+{"ReadableStream", LIBRARY_ALIAS, "<R = any>{readonly locked: boolean; cancel(reason?: any): Promise<void>; getReader(options: { mode: \"byob\" }): ReadableStreamBYOBReader; getReader(): ReadableStreamDefaultReader<R>; getReader(options?: ReadableStreamGetReaderOptions): ReadableStreamReader<R>; pipeThrough<T>(transform: ReadableWritablePair<T, R>, options?: StreamPipeOptions): ReadableStream<T>; pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void>; tee(): [ReadableStream<R>, ReadableStream<R>];}"},
+{"ReadableStreamDefaultReader", LIBRARY_ALIAS, "<R = any>{readonly closed: Promise<void>; cancel(reason?: any): Promise<void>; read(): Promise<ReadableStreamReadResult<R>>; releaseLock(): void;}"},
+{"ReadableStreamBYOBReader", LIBRARY_ALIAS, "{readonly closed: Promise<void>; cancel(reason?: any): Promise<void>; read<T extends Exclude<BufferSource, ArrayBuffer>>(view: T, options?: ReadableStreamBYOBReaderReadOptions): Promise<ReadableStreamReadResult<T>>; releaseLock(): void;}"},
+{"ReadableStreamReadDoneResult", LIBRARY_ALIAS, "<T>{done: true; value: T | undefined;}"},
+{"ReadableStreamReadValueResult", LIBRARY_ALIAS, "<T>{done: false; value: T;}"},
+{"ReadableWritablePair", LIBRARY_ALIAS, "<R = any, W = any>{readable: ReadableStream<R>; writable: WritableStream<W>;}"},
+{"WritableStream", LIBRARY_ALIAS, "<W = any>{readonly locked: boolean; abort(reason?: any): Promise<void>; close(): Promise<void>; getWriter(): WritableStreamDefaultWriter<W>;}"},
+{"WritableStreamDefaultWriter", LIBRARY_ALIAS, "<W = any>{readonly closed: Promise<void>; readonly desiredSize: number | null; readonly ready: Promise<void>; abort(reason?: any): Promise<void>; close(): Promise<void>; releaseLock(): void; write(chunk?: W): Promise<void>;}"},
+{"StreamPipeOptions", LIBRARY_ALIAS, "{preventAbort?: boolean; preventCancel?: boolean; preventClose?: boolean; signal?: AbortSignal;}"},
+{"ReadableStreamReadResult", LIBRARY_ALIAS, "<T>ReadableStreamReadValueResult<T> | ReadableStreamReadDoneResult<T>"},
+{"ReadableStreamReader", LIBRARY_ALIAS, "<T>ReadableStreamDefaultReader<T> | ReadableStreamBYOBReader"},
 {"StyleSheetList", 0,
     "{"
     "readonly length: number;"
@@ -8309,9 +8324,34 @@
     "types?: (string)[];"
     "}"
 },
+{"RequestInit", 0,
+    "{"
+    "body?: BodyInit | null;"
+    "cache?: \"reload\" | \"default\" | \"force-cache\" | \"no-cache\" | \"no-store\" | \"only-if-cached\";"
+    "credentials?: \"include\" | \"omit\" | \"same-origin\";"
+    "headers?: HeadersInit;"
+    "integrity?: string;"
+    "keepalive?: boolean;"
+    "method?: string;"
+    "mode?: \"same-origin\" | \"cors\" | \"navigate\" | \"no-cors\";"
+    "priority?: \"auto\" | \"high\" | \"low\";"
+    "redirect?: \"error\" | \"manual\" | \"follow\";"
+    "referrer?: string;"
+    "referrerPolicy?: \"\" | \"same-origin\" | \"no-referrer\" | \"no-referrer-when-downgrade\" | \"origin\" | \"origin-when-cross-origin\" | \"strict-origin\" | \"strict-origin-when-cross-origin\" | \"unsafe-url\";"
+    "signal?: AbortSignal | null;"
+    "window?: null;"
+    "}"
+},
 {"ResizeObserverOptions", 0,
     "{"
     "box?: \"border-box\" | \"content-box\" | \"device-pixel-content-box\";"
+    "}"
+},
+{"ResponseInit", 0,
+    "{"
+    "headers?: HeadersInit;"
+    "status?: number;"
+    "statusText?: string;"
     "}"
 },
 {"RsaOtherPrimesInfo", 0,
@@ -8922,6 +8962,7 @@
 },
 {"AllowSharedBufferSource", 0, "ArrayBufferLike | ArrayBufferView<ArrayBufferLike>"},
 {"AutoFillField", 0, "\"additional-name\" | \"address-level1\" | \"address-level2\" | \"address-level3\" | \"address-level4\" | \"address-line1\" | \"address-line2\" | \"address-line3\" | \"bday-day\" | \"bday-month\" | \"bday-year\" | \"cc-csc\" | \"cc-exp\" | \"cc-exp-month\" | \"cc-exp-year\" | \"cc-family-name\" | \"cc-given-name\" | \"cc-name\" | \"cc-number\" | \"cc-type\" | \"country\" | \"country-name\" | \"current-password\" | \"family-name\" | \"given-name\" | \"honorific-prefix\" | \"honorific-suffix\" | \"name\" | \"new-password\" | \"one-time-code\" | \"organization\" | \"postal-code\" | \"street-address\" | \"transaction-amount\" | \"transaction-currency\" | \"username\" | \"email\" | \"tel\" | \"tel-area-code\" | \"tel-country-code\" | \"tel-extension\" | \"tel-local\" | \"tel-local-prefix\" | \"tel-local-suffix\" | \"tel-national\" | \"home email\" | \"home tel\" | \"home tel-area-code\" | \"home tel-country-code\" | \"home tel-extension\" | \"home tel-local\" | \"home tel-local-prefix\" | \"home tel-local-suffix\" | \"home tel-national\" | \"mobile email\" | \"mobile tel\" | \"mobile tel-area-code\" | \"mobile tel-country-code\" | \"mobile tel-extension\" | \"mobile tel-local\" | \"mobile tel-local-prefix\" | \"mobile tel-local-suffix\" | \"mobile tel-national\" | \"work email\" | \"work tel\" | \"work tel-area-code\" | \"work tel-country-code\" | \"work tel-extension\" | \"work tel-local\" | \"work tel-local-prefix\" | \"work tel-local-suffix\" | \"work tel-national\""},
+{"BodyInit", 0, "ReadableStream | XMLHttpRequestBodyInit"},
 {"BufferSource", 0, "ArrayBufferView<ArrayBuffer> | ArrayBuffer"},
 {"CSSNumberish", 0, "number | CSSNumericValue"},
 {"ConstrainBoolean", 0, "boolean | ConstrainBooleanParameters"},
@@ -8956,6 +8997,7 @@
 {"GPUSize64Out", 0, "number"},
 {"GPUStencilValue", 0, "number"},
 {"GPUTextureUsageFlags", 0, "number"},
+{"HeadersInit", 0, "[string, string][] | Record<string, string> | Headers"},
 {"IDBValidKey", LIBRARY_ALIAS, "number | string | Date | BufferSource | IDBValidKey[]"},
 {"ImageDataArray", 0, "Uint8ClampedArray<ArrayBuffer>"},
 {"MutationRecordType", 0, "\"attributes\" | \"characterData\" | \"childList\""},
@@ -8966,6 +9008,7 @@
 {"SanitizerElement", 0, "string | SanitizerElementNamespace"},
 {"SanitizerElementWithAttributes", 0, "string | SanitizerElementNamespaceWithAttributes"},
 {"SelectionDirection", 0, "\"none\" | \"forward\" | \"backward\""},
+{"XMLHttpRequestBodyInit", 0, "Blob | BufferSource | FormData | URLSearchParams | string"},
 {"AacBitstreamFormat", 0, "\"aac\" | \"adts\""},
 {"AlignSetting", 0, "\"center\" | \"end\" | \"start\" | \"left\" | \"right\""},
 {"AlphaOption", 0, "\"discard\" | \"keep\""},
@@ -9103,7 +9146,7 @@
 {"NavigationFocusReset", 0, "\"after-transition\" | \"manual\""},
 {"NavigationHistoryBehavior", 0, "\"push\" | \"replace\" | \"auto\""},
 {"NavigationScrollBehavior", 0, "\"after-transition\" | \"manual\""},
-{"NavigationTimingType", 0, "\"reload\" | \"back_forward\" | \"navigate\""},
+{"NavigationTimingType", 0, "\"reload\" | \"navigate\" | \"back_forward\""},
 {"NavigationType", 0, "\"push\" | \"reload\" | \"replace\" | \"traverse\""},
 {"NotificationDirection", 0, "\"auto\" | \"ltr\" | \"rtl\""},
 {"NotificationPermission", 0, "\"default\" | \"denied\" | \"granted\""},
@@ -9157,7 +9200,7 @@
 {"RequestCache", 0, "\"reload\" | \"default\" | \"force-cache\" | \"no-cache\" | \"no-store\" | \"only-if-cached\""},
 {"RequestCredentials", 0, "\"include\" | \"omit\" | \"same-origin\""},
 {"RequestDestination", 0, "\"\" | \"object\" | \"report\" | \"sharedworker\" | \"worker\" | \"image\" | \"script\" | \"style\" | \"audio\" | \"embed\" | \"iframe\" | \"track\" | \"video\" | \"audioworklet\" | \"document\" | \"font\" | \"frame\" | \"manifest\" | \"paintworklet\" | \"xslt\""},
-{"RequestMode", 0, "\"same-origin\" | \"navigate\" | \"cors\" | \"no-cors\""},
+{"RequestMode", 0, "\"same-origin\" | \"cors\" | \"navigate\" | \"no-cors\""},
 {"RequestPriority", 0, "\"auto\" | \"high\" | \"low\""},
 {"RequestRedirect", 0, "\"error\" | \"manual\" | \"follow\""},
 {"ResidentKeyRequirement", 0, "\"discouraged\" | \"preferred\" | \"required\""},
