@@ -16,7 +16,7 @@ UNITS = (
 )
 GUEST_SOURCES = ()
 EXPORTS = (
-    "compiler_parse_type", "frontend_library_type", "parse_assertion_type",
+    "frontend_library_type", "parse_assertion_type",
     "parse_binding_name", "parse_binding_type",
     "parse_check_accessor", "parse_check_literal", "parse_constructor_parameters",
     "parse_declaration_parameters", "parse_directive", "parse_expected",

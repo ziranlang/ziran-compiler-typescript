@@ -2021,13 +2021,3 @@ Node *parse_constructor_parameters(Parser *p) {
   p->static_block = static_block;
   return list;
 }
-
-Node *compiler_parse_type(Source *s) {
-  Parser p = {.lex = {.source = s}};
-  lex_next(&p.lex);
-  Node *n = parse_type(&p);
-  if (p.lex.token.kind != TOK_END) {
-    source_error(s, p.lex.token.start, "invalid public type");
-  }
-  return n;
-}
