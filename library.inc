@@ -1736,6 +1736,9 @@
     "[key: string]: string;"
     "}"
 },
+{"ClassDecorator", 0,
+    "<TFunction extends Function>(target: TFunction) => TFunction | void"
+},
 {"ClassDecoratorContext", 0,
     "{"
     "kind: \"class\";"
