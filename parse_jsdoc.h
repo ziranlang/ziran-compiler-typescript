@@ -754,7 +754,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       nested = !define;
       callback = !strcmp(name, "callback");
       if (callback && doc_name(at, end) > at) {
-        doc_define_alias(p, at, doc_qualified_name(at, end), NULL, params);
+        alias = doc_define_alias(p, at, doc_qualified_name(at, end), NULL, params);
         decl_params = params;
         params = tail = NULL;
       }
@@ -784,7 +784,11 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     at = doc_space(close + 1, end);
     if (callback && (!strcmp(name, "param") || !strcmp(name, "returns") ||
                      !strcmp(name, "return"))) {
-      doc_type(s, begin, close);
+      Node *part = doc_type(s, begin, close);
+      if (alias && part && strcmp(name, "param")) {
+        alias->annotation = source_node(s, N_TYPE_FUNCTION, alias->start);
+        alias->annotation->a = part;
+      }
     } else if (alias && !strcmp(name, "type")) {
       if (explicit_type) {
         source_diagnostic(
@@ -1391,6 +1395,24 @@ static void doc_annotation(Parser *p, Node *value, size_t offset, size_t locatio
     type = type->a;
   }
   Node *signature = type && type->kind == N_TYPE_FUNCTION && !type->next ? type : NULL;
+  /* A function declaration contextually typed by a callback must return
+   * a value. A straight-line body without a return always falls through. */
+  if (context == DOC_FUNCTION && signature && signature->a &&
+      signature->a->kind == N_TYPE_NAME && value->a && value->a->kind == N_BLOCK) {
+    const char *result = signature->a->text;
+    Node *stmt = value->a->items;
+    while (stmt && (stmt->kind == N_EXPR || stmt->kind == N_VARIABLES ||
+                    stmt->kind == N_EMPTY || stmt->kind == N_FUNCTION)) {
+      stmt = stmt->next;
+    }
+    if (!stmt && strcmp(result, "void") && strcmp(result, "any") &&
+        strcmp(result, "undefined") && strcmp(result, "never") &&
+        !(value->flags & F_ASYNC)) {
+      source_diagnostic(s, doc.type_at,
+                        "TS2355: A function whose declared type is neither "
+                        "'undefined', 'void', nor 'any' must return a value.");
+    }
+  }
   doc.binding_at = location;
   doc.initializer = context == DOC_INITIALIZER;
   DocBinding *outer = p->doc_values;

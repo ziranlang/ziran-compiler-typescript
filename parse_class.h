@@ -2047,6 +2047,139 @@ static const char *class_base_name(Node *base) {
   return name;
 }
 
+/* Checked JS needs the source members before class lowering installs methods
+ * and rewrites constructor assignments. Keep this shape off executable nodes.
+ * Its parent is another local shape, or the base expression if unresolved. */
+static Node *doc_class_shape(Parser *p, Node *name) {
+  for (Node *local = p->local_classes; local; local = local->next) {
+    if (!strcmp(local->text, name->text)) {
+      return local->b;
+    }
+  }
+  return NULL;
+}
+
+static const char *doc_class_tag(Source *s, size_t offset, const char *tag,
+                                 const char *after, const char **end) {
+  if (!offset) {
+    return NULL;
+  }
+  const char *start = s->text + offset;
+  if (!after) {
+    const char *line = start - 3;
+    while (line > s->text && (line[-1] == ' ' || line[-1] == '\t')) {
+      line--;
+    }
+    if (line != s->text && line[-1] != '\n' && line[-1] != '\r') {
+      return NULL;
+    }
+    *end = strstr(start, "*/");
+    after = start;
+  }
+  while (*end && after < *end && (after = memchr(after, '@', *end - after))) {
+    const char *key = after + 1;
+    int valid = after == start || after[-1] == '*' || isspace((unsigned char)after[-1]);
+    after = doc_name(key, *end);
+    if (valid && (size_t)(after - key) == strlen(tag) &&
+        !memcmp(key, tag, after - key)) {
+      return doc_space(after, *end);
+    }
+  }
+  return NULL;
+}
+
+static void doc_class_field(Node *shape, Node *member, const char *type) {
+  Node *field = class_node(member, N_PROPERTY, member->text);
+  field->start = member->name_start ? member->name_start : member->start;
+  if (type) {
+    field->annotation = class_node(member, N_TYPE_NAME, type);
+  }
+  field->next = shape->items;
+  shape->items = field;
+}
+
+static void doc_class_member(Node *shape, Node *member, size_t doc, int method) {
+  Source *s = member->source;
+  const char *end,
+      *result = doc_class_tag(s, doc, method ? "returns" : "type", NULL, &end);
+  if (!result && method) {
+    result = doc_class_tag(s, doc, "return", NULL, &end);
+  }
+  const char *type = NULL;
+  if (result && result < end && *result == '{') {
+    const char *first = doc_space(result + 1, end), *last = doc_name(first, end);
+    if (last > first && doc_space(last, end) < end && *doc_space(last, end) == '}') {
+      type = source_text(s->arena, first, last - first);
+    }
+  } else if (method) {
+    Node *body = member->b ? member->b->a : NULL;
+    Node *stmt = body && body->kind == N_BLOCK ? body->items : NULL;
+    if (stmt && stmt->kind == N_RETURN && !stmt->next) {
+      type = doc_literal(stmt->a);
+    }
+  } else {
+    type = doc_literal(member->b);
+  }
+  doc_class_field(shape, member, type);
+  if (method) {
+    Node *fn = class_node(member, N_TYPE_FUNCTION, NULL);
+    fn->a = shape->items->annotation;
+    shape->items->annotation = fn;
+  }
+  if (doc_class_tag(s, doc, "override", NULL, &end)) {
+    Node *base = shape->a;
+    if (!base) {
+      source_diagnostic(s, shape->items->start,
+                        "TS4121: This member cannot have an '@override' tag because "
+                        "its class does not extend another class.");
+    }
+    while (base && base->kind == N_TYPE_OBJECT) {
+      for (Node *prop = base->items; prop; prop = prop->next) {
+        if (!strcmp(prop->text, member->text)) {
+          return;
+        }
+      }
+      base = base->a;
+      if (!base) {
+        source_diagnostic(s, shape->items->start,
+                          "TS4122: This member cannot have an '@override' tag because "
+                          "it is not declared in the base class.");
+      }
+    }
+  }
+}
+
+static void doc_class_contracts(Parser *p, Node *shape, Node *constructor, size_t doc) {
+  for (Node *stmt = constructor ? constructor->items : NULL; stmt; stmt = stmt->next) {
+    Node *write = stmt->kind == N_EXPR ? stmt->a : NULL;
+    if (!write || write->kind != N_BINARY || strcmp(write->text, "=")) {
+      continue;
+    }
+    Node *lhs = write->a;
+    if (lhs->kind == N_GET && lhs->a->kind == N_NAME && !strcmp(lhs->a->text, "this")) {
+      doc_class_field(shape, lhs, doc_literal(write->b));
+    }
+  }
+  Source *s = shape->source;
+  const char *end, *at = NULL;
+  while ((at = doc_class_tag(s, doc, "implements", at, &end))) {
+    if (at < end && *at == '{') {
+      at = doc_space(at + 1, end);
+    }
+    const char *last = doc_name(at, end);
+    if (last == at || (last < end && *last == '.')) {
+      continue;
+    }
+    Node *ref = source_node(s, N_INTERFACE, at - s->text);
+    ref->text = source_text(s->arena, at, last - at);
+    ref->a = shape;
+    ref->b = doc_class_shape(p, ref);
+    ref->next = s->jsdoc_references;
+    s->jsdoc_references = ref;
+    at = last;
+  }
+}
+
 /* A JSDoc heritage tag describes the actual extends clause. A computed
  * base has no syntactic entity name to compare against the tag. */
 static void jsdoc_heritage(Source *s, size_t offset, Node *base) {
@@ -2219,6 +2352,14 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
       base = member;
     }
   }
+  Node *documented = NULL;
+  if (js_class && l->js_mode == JS_CHECKED && name) {
+    documented = class_node(name, N_TYPE_OBJECT, name->text);
+    documented->a = base && base->kind == N_NAME ? doc_class_shape(p, base) : NULL;
+    if (!documented->a && base) {
+      documented->a = class_node(base, N_NAME, NULL);
+    }
+  }
   if (js_class && l->js_mode == JS_CHECKED) {
     jsdoc_heritage(l->source, class_doc, base);
   }
@@ -2283,10 +2424,10 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   /* Capture the value before any computed keys or static initializers.
    * Its constructor type, rather than a same-named type, determines the
    * inherited members and the implicit constructor signature. */
-  int value_base = base && !source_base && !js_class && !null_base && !error_base &&
-                   !element &&
-                   (!p->ambient || base->kind == N_CALL || declared_base_value(p, base)) &&
-                   !web_script(l->source) && !imported_class_adapter(p, base);
+  int value_base =
+      base && !source_base && !js_class && !null_base && !error_base && !element &&
+      (!p->ambient || base->kind == N_CALL || declared_base_value(p, base)) &&
+      !web_script(l->source) && !imported_class_adapter(p, base);
   if (value_base) {
     char *key = class_binding_name(p, factory, "Base");
     inline_base = base;
@@ -3444,6 +3585,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     if (member->d && !(member->flags & (F_AMBIENT | F_ABSTRACT))) {
       parse_append(&keys, &last_key, class_key_binding(member, outer_keys));
     }
+    if (documented && !is_static && !private_name_token && !computed && member->text) {
+      doc_class_member(documented, member, doc, is_method && !accessor);
+    }
     if (element_decorators && (!automatic || js_class)) {
       if (js_class && (automatic || private_name_token)) {
         source_error(l->source, member->start, "unsupported decorated class field");
@@ -3563,6 +3707,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
       }
     }
     parse_append(members, last, member);
+  }
+  if (documented) {
+    doc_class_contracts(p, documented, constructor, class_doc);
   }
   p->home = outer_home;
   if (overloads) {
@@ -3962,6 +4109,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   if (declaration == 1 && !adapter) {
     Node *local = class_node(name, N_NAME, name->text);
     local->a = factory;
+    local->b = documented;
     local->next = p->local_classes;
     p->local_classes = local;
   }
