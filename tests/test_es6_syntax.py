@@ -30,4 +30,11 @@ if __name__ == '__main__':
         ('ts', 'import type { type T } from "./api";', '2206@1:15', library),
         ('ts', 'import type from = require("./api"); let a: from.T;', None, library),
         ('js', 'export type * from "./api";', '8006@1:1', library),
+        ('d.ts', 'export as namespace SDK; export interface Item {}', None),
+        ('d.ts', 'declare class C {} export = C; export as namespace SDK;', None),
+        ('d.ts', 'export as namespace SDK;', '1314@1:1'),
+        ('ts', 'export {}; export as namespace SDK;', '1315@1:12'),
+        ('d.ts', 'declare module "lib" { export as namespace SDK; }', '1316@1:24'),
+        ('d.ts', 'export namespace A { export as namespace SDK; }', '1316@1:22'),
+        ('d.ts', 'export {}; declare export as namespace SDK;', '1184@1:12'),
     ])

@@ -4904,7 +4904,35 @@ static Node *parse_statement_body(Parser *p) {
      * source directive allows checking to continue past this statement. */
     return javascript || ignored ? with_statement(n, body) : n;
   }
+  if (!frontend_javascript_source(l->source) &&
+      (token_is(l, "declare") || token_is(l, "public") || token_is(l, "private") ||
+       token_is(l, "protected") || token_is(l, "static") || token_is(l, "abstract"))) {
+    Lexer look = *l;
+    lex_next(&look);
+    if (token_take(&look, "export") && token_take(&look, "as") &&
+        token_is(&look, "namespace")) {
+      source_diagnostic(l->source, n->start, "TS1184: Modifiers cannot appear here.");
+      lex_next(l);
+    }
+  }
   if (token_take(l, "export")) {
+    if (!frontend_javascript_source(l->source) && token_take(l, "as")) {
+      token_expect(l, "namespace");
+      if (l->token.kind != TOK_NAME || parse_keyword(l)) {
+        source_syntax_error(l->source, l->token.start, "TS1003: Identifier expected.");
+      }
+      /* A UMD name describes an existing external module. It neither makes
+       * this file a module nor counts as a second export alongside export =. */
+      n->text = "as namespace";
+      n->a = make(p, N_NAME);
+      n->a->text = parse_name(p);
+      parse_semicolon(p);
+      if (p->nested_statement || p->namespace_body) {
+        source_diagnostic(l->source, n->start,
+                          "TS1316: Global module exports may only appear at top level.");
+      }
+      return n;
+    }
     if (!frontend_javascript_source(l->source) && using_declaration(p, 0)) {
       source_error(l->source, l->token.start,
                    token_is(l, "await")
@@ -6517,6 +6545,18 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
       if (item->kind == N_IMPORT || item->kind == N_EXPORT ||
           (item->flags & F_EXPORT)) {
         module = 1;
+      }
+    }
+    if (!frontend_javascript_source(s) && (!module || !p.ambient)) {
+      for (Node *item = root->items; item; item = item->next) {
+        if (item->kind == N_EMPTY && item->a && item->text &&
+            !strcmp(item->text, "as namespace")) {
+          source_diagnostic(s, item->start,
+                            !module ? "TS1314: Global module exports may only appear in "
+                                      "module files."
+                                    : "TS1315: Global module exports may only appear in "
+                                      "declaration files.");
+        }
       }
     }
     if (module && !frontend_javascript_source(s)) {
