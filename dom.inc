@@ -29,6 +29,7 @@
 },
 {"WindowOrWorkerGlobalScope", 0,
     "{"
+    "readonly scheduler: Scheduler;"
     "createImageBitmap(image: ImageBitmapSource, options?: ImageBitmapOptions): Promise<ImageBitmap>;"
     "createImageBitmap(image: ImageBitmapSource, sx: number, sy: number, sw: number, sh: number, options?: ImageBitmapOptions): Promise<ImageBitmap>;"
     "}"
@@ -2418,6 +2419,17 @@
 },
 {"ReadableStreamAsyncIterator", LIBRARY_ALIAS, "<T>AsyncIteratorObject<T, undefined, unknown>"},
 {"Body", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>;}"},
+{"GeolocationPositionError", LIBRARY_ALIAS, "{readonly code: number; readonly message: string; readonly PERMISSION_DENIED: 1; readonly POSITION_UNAVAILABLE: 2; readonly TIMEOUT: 3;}"},
+{"MediaError", LIBRARY_ALIAS, "{readonly code: number; readonly message: string; readonly MEDIA_ERR_ABORTED: 1; readonly MEDIA_ERR_NETWORK: 2; readonly MEDIA_ERR_DECODE: 3; readonly MEDIA_ERR_SRC_NOT_SUPPORTED: 4;}"},
+{"ResizeObserverEntry", LIBRARY_ALIAS, "{readonly borderBoxSize: ReadonlyArray<ResizeObserverSize>; readonly contentBoxSize: ReadonlyArray<ResizeObserverSize>; readonly contentRect: DOMRectReadOnly; readonly devicePixelContentBoxSize: ReadonlyArray<ResizeObserverSize>; readonly target: Element;}"},
+{"ResizeObserverSize", LIBRARY_ALIAS, "{readonly blockSize: number; readonly inlineSize: number;}"},
+{"IntersectionObserverEntry", LIBRARY_ALIAS, "{readonly boundingClientRect: DOMRectReadOnly; readonly intersectionRatio: number; readonly intersectionRect: DOMRectReadOnly; readonly isIntersecting: boolean; readonly rootBounds: DOMRectReadOnly | null; readonly target: Element; readonly time: DOMHighResTimeStamp;}"},
+{"PaintTimingMixin", LIBRARY_ALIAS, "{readonly paintTime: DOMHighResTimeStamp; readonly presentationTime: DOMHighResTimeStamp | null;}"},
+{"Scheduler", LIBRARY_ALIAS, "{postTask(callback: SchedulerPostTaskCallback, options?: SchedulerPostTaskOptions): Promise<any>; yield(): Promise<void>;}"},
+{"SchedulerPostTaskCallback", LIBRARY_ALIAS, "{(): any;}"},
+{"FileSystemHandle", LIBRARY_ALIAS, "{readonly kind: FileSystemHandleKind; readonly name: string; isSameEntry(other: FileSystemHandle): Promise<boolean>;}"},
+{"NonElementParentNode", LIBRARY_ALIAS, "{getElementById(elementId: string): Element | null;}"},
+{"LinkStyle", LIBRARY_ALIAS, "{readonly sheet: CSSStyleSheet | null;}"},
 {"Credential", LIBRARY_ALIAS, "{readonly id: string; readonly type: string;}"},
 {"MediaDeviceInfo", LIBRARY_ALIAS, "{readonly deviceId: string; readonly groupId: string; readonly kind: MediaDeviceKind; readonly label: string; toJSON(): any;}"},
 {"InputDeviceInfo", LIBRARY_ALIAS, "{readonly deviceId: string; readonly groupId: string; readonly kind: MediaDeviceKind; readonly label: string; toJSON(): any; getCapabilities(): MediaTrackCapabilities;}"},
@@ -2950,6 +2962,34 @@
     "readonly processingEnd: DOMHighResTimeStamp;"
     "readonly processingStart: DOMHighResTimeStamp;"
     "readonly target: Node | null;"
+    "toJSON(): any;"
+    "}"
+},
+{"PerformancePaintTiming", 0,
+    "{"
+    "readonly duration: DOMHighResTimeStamp;"
+    "readonly entryType: string;"
+    "readonly name: string;"
+    "readonly startTime: DOMHighResTimeStamp;"
+    "readonly paintTime: DOMHighResTimeStamp;"
+    "readonly presentationTime: DOMHighResTimeStamp | null;"
+    "toJSON(): any;"
+    "}"
+},
+{"LargestContentfulPaint", 0,
+    "{"
+    "readonly duration: DOMHighResTimeStamp;"
+    "readonly entryType: string;"
+    "readonly name: string;"
+    "readonly startTime: DOMHighResTimeStamp;"
+    "readonly paintTime: DOMHighResTimeStamp;"
+    "readonly presentationTime: DOMHighResTimeStamp | null;"
+    "readonly element: Element | null;"
+    "readonly id: string;"
+    "readonly loadTime: DOMHighResTimeStamp;"
+    "readonly renderTime: DOMHighResTimeStamp;"
+    "readonly size: number;"
+    "readonly url: string;"
     "toJSON(): any;"
     "}"
 },
@@ -7921,6 +7961,12 @@
     "type?: string;"
     "}"
 },
+{"ImportNodeOptions", LIBRARY_ALIAS,
+    "{"
+    "customElementRegistry?: CustomElementRegistry;"
+    "selfOnly?: boolean;"
+    "}"
+},
 {"InputEventInit", 0,
     "{"
     "data?: null | string;"
@@ -7934,6 +7980,14 @@
     "bubbles?: boolean;"
     "cancelable?: boolean;"
     "composed?: boolean;"
+    "}"
+},
+{"IntersectionObserverInit", LIBRARY_ALIAS,
+    "{"
+    "root?: Element | Document | null;"
+    "rootMargin?: string;"
+    "scrollMargin?: string;"
+    "threshold?: number | (number)[];"
     "}"
 },
 {"KeyAlgorithm", LIBRARY_ALIAS,
@@ -8064,6 +8118,36 @@
     "supported: boolean;"
     "}"
 },
+{"MediaCapabilitiesKeySystemConfiguration", LIBRARY_ALIAS,
+    "{"
+    "audio?: KeySystemTrackConfiguration;"
+    "distinctiveIdentifier?: \"not-allowed\" | \"required\" | \"optional\";"
+    "initDataType?: string;"
+    "keySystem: string;"
+    "persistentState?: \"not-allowed\" | \"required\" | \"optional\";"
+    "sessionTypes?: (string)[];"
+    "video?: KeySystemTrackConfiguration;"
+    "}"
+},
+{"MediaConfiguration", LIBRARY_ALIAS,
+    "{"
+    "audio?: AudioConfiguration;"
+    "video?: VideoConfiguration;"
+    "}"
+},
+{"MediaDecodingConfiguration", LIBRARY_ALIAS,
+    "{"
+    "keySystemConfiguration?: MediaCapabilitiesKeySystemConfiguration;"
+    "type: \"file\" | \"media-source\" | \"webrtc\";"
+    "audio?: AudioConfiguration;"
+    "video?: VideoConfiguration;"
+    "}"
+},
+{"MediaElementAudioSourceOptions", LIBRARY_ALIAS,
+    "{"
+    "mediaElement: HTMLMediaElement;"
+    "}"
+},
 {"MediaEncryptedEventInit", 0,
     "{"
     "initData?: ArrayBuffer | null;"
@@ -8110,6 +8194,14 @@
 {"MediaKeysPolicy", 0,
     "{"
     "minHdcpVersion?: string;"
+    "}"
+},
+{"MediaMetadataInit", LIBRARY_ALIAS,
+    "{"
+    "album?: string;"
+    "artist?: string;"
+    "artwork?: MediaImage[];"
+    "title?: string;"
     "}"
 },
 {"MediaPositionState", 0,
@@ -8921,7 +9013,7 @@
     "transportId: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCIceServer", 0,
@@ -8994,7 +9086,7 @@
     "transportId?: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCLocalIceCandidateInit", 0,
@@ -9056,7 +9148,7 @@
     "transportId?: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCPeerConnectionIceErrorEventInit", 0,
@@ -9090,7 +9182,7 @@
     "transportId?: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCRtcpParameters", 0,
@@ -9184,7 +9276,7 @@
     "transportId?: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCRtpSynchronizationSource", 0,
@@ -9212,7 +9304,7 @@
     "transportId?: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCSessionDescriptionInit", 0,
@@ -9225,7 +9317,7 @@
     "{"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCTrackEventInit", 0,
@@ -9259,7 +9351,7 @@
     "tlsVersion?: string;"
     "id: string;"
     "timestamp: number;"
-    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
+    "type: \"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"ReadableStreamBYOBReaderReadOptions", 0,
@@ -9414,6 +9506,13 @@
     "namespace?: null | string;"
     "}"
 },
+{"SchedulerPostTaskOptions", LIBRARY_ALIAS,
+    "{"
+    "delay?: number;"
+    "priority?: \"background\" | \"user-blocking\" | \"user-visible\";"
+    "signal?: AbortSignal;"
+    "}"
+},
 {"ScrollIntoViewOptions", 0,
     "{"
     "block?: \"nearest\" | \"center\" | \"end\" | \"start\";"
@@ -9558,6 +9657,11 @@
     "bubbles?: boolean;"
     "cancelable?: boolean;"
     "composed?: boolean;"
+    "}"
+},
+{"TaskSignalAnyInit", LIBRARY_ALIAS,
+    "{"
+    "priority?: TaskPriority | TaskSignal;"
     "}"
 },
 {"TextDecodeOptions", 0,
@@ -9781,6 +9885,12 @@
     "latencyMode?: \"quality\" | \"realtime\";"
     "scalabilityMode?: string;"
     "width: number;"
+    "}"
+},
+{"VideoEncoderEncodeOptions", LIBRARY_ALIAS,
+    "{"
+    "avc?: VideoEncoderEncodeOptionsForAvc;"
+    "keyFrame?: boolean;"
     "}"
 },
 {"VideoEncoderEncodeOptionsForAvc", 0,
@@ -10101,7 +10211,7 @@
 {"EncodedVideoChunkType", 0, "\"delta\" | \"key\""},
 {"EndOfStreamError", 0, "\"network\" | \"decode\""},
 {"EndingType", 0, "\"native\" | \"transparent\""},
-{"FileSystemHandleKind", 0, "\"directory\" | \"file\""},
+{"FileSystemHandleKind", 0, "\"file\" | \"directory\""},
 {"FillLightMode", 0, "\"auto\" | \"flash\" | \"off\""},
 {"FillMode", 0, "\"auto\" | \"backwards\" | \"both\" | \"forwards\" | \"none\""},
 {"FontDisplay", 0, "\"auto\" | \"optional\" | \"block\" | \"fallback\" | \"swap\""},
@@ -10168,9 +10278,9 @@
 {"MIDIPortConnectionState", 0, "\"pending\" | \"closed\" | \"open\""},
 {"MIDIPortDeviceState", 0, "\"connected\" | \"disconnected\""},
 {"MIDIPortType", 0, "\"input\" | \"output\""},
-{"MediaDecodingType", 0, "\"webrtc\" | \"media-source\" | \"file\""},
+{"MediaDecodingType", 0, "\"file\" | \"media-source\" | \"webrtc\""},
 {"MediaDeviceKind", 0, "\"audioinput\" | \"audiooutput\" | \"videoinput\""},
-{"MediaEncodingType", 0, "\"record\" | \"webrtc\""},
+{"MediaEncodingType", 0, "\"webrtc\" | \"record\""},
 {"MediaKeyMessageType", 0, "\"individualization-request\" | \"license-release\" | \"license-renewal\" | \"license-request\""},
 {"MediaKeySessionClosedReason", 0, "\"closed-by-application\" | \"hardware-context-reset\" | \"internal-error\" | \"release-acknowledged\" | \"resource-evicted\""},
 {"MediaKeySessionType", 0, "\"persistent-license\" | \"temporary\""},
@@ -10227,7 +10337,7 @@
 {"RTCSdpType", 0, "\"answer\" | \"offer\" | \"pranswer\" | \"rollback\""},
 {"RTCSignalingState", 0, "\"closed\" | \"have-local-offer\" | \"have-local-pranswer\" | \"have-remote-offer\" | \"have-remote-pranswer\" | \"stable\""},
 {"RTCStatsIceCandidatePairState", 0, "\"failed\" | \"frozen\" | \"in-progress\" | \"succeeded\" | \"waiting\""},
-{"RTCStatsType", 0, "\"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\""},
+{"RTCStatsType", 0, "\"media-source\" | \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\""},
 {"ReadableStreamType", 0, "\"bytes\""},
 {"ReadyState", 0, "\"closed\" | \"open\" | \"ended\""},
 {"RecordingState", 0, "\"inactive\" | \"paused\" | \"recording\""},
