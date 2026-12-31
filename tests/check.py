@@ -53,6 +53,13 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:string,b:string[]}>} */\nclass B extends A {}", {}, []),
+    ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:string,b:string}>} */\nclass B extends A {}", {}, ["2344@4:17"]),
+    ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:boolean,b:boolean}>} */\nclass B extends A {}", {}, ["2344@4:17"]),
+    ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:number,b:boolean}>} */\nclass B extends A {}", {}, []),
+    ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:string}>} */\nclass B extends A {}", {}, ["2741@4:17"]),
+    ("/** @template {string} T */\nclass A {}\n/** @augments {A<number>} */\nclass B extends A {}", {}, ["2344@3:18"]),
+    ("/** @template {string} T */\nclass A {}\n/** @augments {A<string>} */\nclass B extends A {}", {}, []),
     ("class A { foo() {} }\nclass B extends A { /** @override */ bar() {} }", {}, []),
     ("class A { /** @override */ foo() {} }", {}, []),
     ("class A { foo() {} }\nclass B extends A { /** @override */ foo() {} }", {}, []),

@@ -2162,6 +2162,11 @@ static void doc_class_contracts(Parser *p, Node *shape, Node *constructor, size_
   }
   Source *s = shape->source;
   const char *end, *at = NULL;
+  Node *tail = NULL;
+  while ((at = doc_class_tag(s, doc, "template", at, &end))) {
+    at = doc_template(s, at, end, &shape->type_parameters, &tail);
+  }
+  at = NULL;
   while ((at = doc_class_tag(s, doc, "implements", at, &end))) {
     if (at < end && *at == '{') {
       at = doc_space(at + 1, end);
@@ -2182,7 +2187,8 @@ static void doc_class_contracts(Parser *p, Node *shape, Node *constructor, size_
 
 /* A JSDoc heritage tag describes the actual extends clause. A computed
  * base has no syntactic entity name to compare against the tag. */
-static void jsdoc_heritage(Source *s, size_t offset, Node *base) {
+static void jsdoc_heritage(Parser *p, size_t offset, Node *base, Node *parent) {
+  Source *s = p->lex.source;
   if (!offset || !base) {
     return;
   }
@@ -2229,6 +2235,22 @@ static void jsdoc_heritage(Source *s, size_t offset, Node *base) {
       source_diagnostic(s, pos,
                         "TS8023: JSDoc '@%.*s' does not match the 'extends %s' clause.",
                         (int)(after - at), at, actual);
+    }
+    if (parent && parent->kind == N_TYPE_OBJECT && parent->type_parameters &&
+        last < end && *last == '<' && (size_t)(last - name) == strlen(actual) &&
+        !memcmp(name, actual, last - name)) {
+      const char *first = doc_space(after, end);
+      const char *limit = first < end && *first == '{' ? doc_close(name, end) : end;
+      Node *use = doc_type(s, name, limit);
+      if (use && use->kind == N_TYPE_NAME && use->items) {
+        Node *ref = source_node(s, N_TYPE_PARAMETER, pos);
+        ref->text = actual;
+        ref->name_start = pos;
+        ref->items = use->items;
+        ref->type_parameters = parent->type_parameters;
+        ref->next = s->jsdoc_references;
+        s->jsdoc_references = ref;
+      }
     }
     if (last == name) {
       source_range_diagnostic(s, pos, end - s->text, "TS1003: Identifier expected.");
@@ -2361,7 +2383,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     }
   }
   if (js_class && l->js_mode == JS_CHECKED) {
-    jsdoc_heritage(l->source, class_doc, base);
+    jsdoc_heritage(p, class_doc, base, documented ? documented->a : NULL);
   }
   if (base && base->kind == N_NAME) {
     for (Node *local = p->local_classes; local; local = local->next) {
