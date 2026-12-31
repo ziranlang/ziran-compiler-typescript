@@ -432,10 +432,57 @@ static void doc_parameter(Node *param, const char *begin, const char *end,
   param->annotation = type;
 }
 
+/* A leading star on a continuation line is trivia. A second star is
+ * the wildcard type. Preserve offsets into the original comment when
+ * reporting a missing member type after the speculative parse fails. */
+static void doc_missing_member_type(Source *s, const char *begin, const char *end) {
+  char quote = 0;
+  for (const char *at = begin; at < end; at++) {
+    if (quote) {
+      if (*at == '\\' && at + 1 < end) {
+        at++;
+      } else if (*at == quote) {
+        quote = 0;
+      }
+    } else if (*at == '\'' || *at == '"' || *at == '`') {
+      quote = *at;
+    } else if (*at == ':') {
+      const char *next = at + 1;
+      int line = 0;
+      while (next < end) {
+        if (*next == '\n' || *next == '\r') {
+          line = 1;
+        } else if (line && *next == '*') {
+          line = 0;
+        } else if (!isspace((unsigned char)*next)) {
+          break;
+        }
+        next++;
+      }
+      if (next < end && (*next == ',' || *next == ';' || *next == '}')) {
+        source_diagnostic(s, next - s->text, "TS1110: Type expected.");
+      }
+    }
+  }
+}
+
+static Node *doc_define_alias(Parser *p, const char *key, const char *last, Node *type,
+                              Node *params) {
+  Source *s = p->lex.source;
+  Node *alias = source_node(s, N_PROPERTY, key - s->text);
+  alias->text = source_text(s->arena, key, last - key);
+  alias->annotation = type;
+  alias->type_parameters = params;
+  alias->next = p->doc_types;
+  p->doc_types = alias;
+  return alias;
+}
+
 static Node *doc_tags(Parser *p, const char *start, const char *end,
                       DocAnnotation *doc) {
   Source *s = p->lex.source;
   Node *alias = NULL, *target = NULL, *params = NULL, *tail = NULL;
+  int nested = 0, explicit_type = 0, in_typedef = 0;
   const char *at = start;
   while (at < end && (at = memchr(at, '@', end - at))) {
     const char *tag = at++;
@@ -445,10 +492,32 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     const char *after = doc_name(at, end);
     const char *name = source_text(s->arena, at, after - at);
     at = doc_space(after, end);
+    if (doc && !strcmp(name, "typedef")) {
+      in_typedef = 1;
+    }
+    if (doc && in_typedef && !strcmp(name, "type")) {
+      continue;
+    }
     if (doc && !strcmp(name, "callback")) {
       break;
     }
     if (!doc && !strcmp(name, "template")) {
+      if (nested) {
+        source_diagnostic(s, tag + 1 - s->text,
+                          "TS8039: A JSDoc '@template' tag may not follow a "
+                          "'@typedef', '@callback', or '@overload' tag.");
+      }
+      if (at < end && *at == '{') {
+        const char *close = doc_close(at + 1, end);
+        if (close < end) {
+          const char *key = doc_space(close + 1, end);
+          if (key == end || *key == '@') {
+            source_diagnostic(
+                s, close + 1 - s->text,
+                "TS1069: Unexpected token. A type parameter name was expected.");
+          }
+        }
+      }
       at = doc_template(s, at, end, &params, &tail);
       continue;
     }
@@ -469,11 +538,22 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       at = doc_param_type(at, end);
     }
     int define = !doc && !strcmp(name, "typedef");
-    if (define || !strcmp(name, "callback")) {
+    if (!doc && (define || !strcmp(name, "callback") || !strcmp(name, "overload"))) {
       alias = NULL;
+      explicit_type = 0;
+      nested = !define;
     }
     int field = alias && (!strcmp(name, "property") || !strcmp(name, "prop"));
     if (at == end || *at != '{') {
+      if (define && at < end && doc_name(at, end) > at) {
+        const char *last = doc_name(at, end);
+        alias = doc_define_alias(p, at, last, NULL, params);
+        params = tail = NULL;
+        nested = 1;
+        at = last;
+      } else if (!doc && !strcmp(name, "implements") && (at == end || *at == '@')) {
+        source_diagnostic(s, after - s->text, "TS1003: Identifier expected.");
+      }
       if (doc && !strcmp(name, "satisfies")) {
         source_syntax_diagnostic(s, (at == end ? after : at) - s->text,
                                  "TS1005: '{' expected.");
@@ -485,7 +565,16 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       break;
     }
     at = doc_space(close + 1, end);
-    if (doc && !strcmp(name, "satisfies")) {
+    if (alias && !strcmp(name, "type")) {
+      if (explicit_type) {
+        source_diagnostic(
+            s, close + 1 - s->text,
+            "TS8033: A JSDoc '@typedef' tag may not contain multiple '@type' tags.");
+      } else {
+        alias->annotation = doc_type(s->arena, begin, close);
+      }
+      explicit_type = 1;
+    } else if (doc && !strcmp(name, "satisfies")) {
       doc->satisfies_at = tag + 1 - s->text;
       target = doc_type(s->arena, begin, close);
     } else if (doc && !strcmp(name, "type")) {
@@ -540,22 +629,43 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
         at++;
       }
       const char *last = doc_name(at, end);
-      if (last == at) {
+      const char *error = doc_type_error(begin, close);
+      if (error && error < close) {
+        if (define) {
+          source_diagnostic(s, error - 1 - s->text, "TS1003: Identifier expected.");
+        }
+        source_diagnostic(s, error - s->text, "TS1005: '}' expected.");
         continue;
       }
-      Node *item = source_node(s, N_PROPERTY, at - s->text);
-      if (optional || (field && close > begin && close[-1] == '=')) {
-        item->flags |= F_OPTIONAL;
+      if (last == at) {
+        const char *missing = at == end ? close + 1 : at;
+        if (define) {
+          source_diagnostic(s, missing - 1 - s->text, "TS1003: Identifier expected.");
+        }
+        source_diagnostic(s, missing - s->text, "TS1003: Identifier expected.");
+        continue;
       }
-      item->text = source_text(s->arena, at, last - at);
-      item->annotation = doc_type(s->arena, begin, close);
       if (define) {
-        item->type_parameters = params;
+        Node *type = doc_type(s->arena, begin, close);
+        if (!type && doc_space(begin, close) < close &&
+            *doc_space(begin, close) == '{') {
+          doc_missing_member_type(s, begin, close);
+        }
+        alias = doc_define_alias(p, at, last, type, params);
         params = tail = NULL;
-        item->next = p->doc_types;
-        p->doc_types = item;
-        alias = item;
+        nested = type && type->kind == N_TYPE_NAME &&
+                 (!strcmp(type->text, "Object") || !strcmp(type->text, "object"));
       } else {
+        Node *item = source_node(s, N_PROPERTY, at - s->text);
+        int equals = close > begin && close[-1] == '=';
+        if (optional || equals) {
+          item->flags |= F_OPTIONAL;
+        }
+        item->text = source_text(s->arena, at, last - at);
+        item->annotation = doc_type(s->arena, begin, close - equals);
+        if (!alias->annotation) {
+          alias->annotation = source_node(s, N_TYPE_OBJECT, alias->start);
+        }
         Node *type = alias->annotation;
         if (type && type->kind == N_TYPE_NAME && !type->items &&
             (!strcmp(type->text, "Object") || !strcmp(type->text, "object"))) {
