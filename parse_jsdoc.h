@@ -124,6 +124,24 @@ static int doc_reads_arguments(Node *n, unsigned depth) {
          doc_reads_arguments(n->c, depth + 1);
 }
 
+/* In an unannotated binding pattern a default can provide the element
+ * type. An empty array still has no element type from which to infer. */
+static void doc_pattern(Node *pattern, Node *initial) {
+  for (Node *part = pattern->items; part; part = part->next) {
+    if (!part->a || (part->flags & F_REST)) {
+      continue;
+    }
+    if (part->a->kind != N_NAME) {
+      doc_pattern(part->a, part->b ? part->b : initial);
+    } else if ((!initial && !part->b) ||
+               (part->b && part->b->kind == N_ARRAY && !part->b->items)) {
+      source_diagnostic(part->source, part->a->start,
+                        "TS7031: Binding element '%s' implicitly has an 'any' type.",
+                        part->a->text);
+    }
+  }
+}
+
 static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   if (!fn) {
     return;
@@ -143,7 +161,7 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   }
   int receiver = method || (fn->flags & F_ARROW);
   int contextual = 0;
-  Node *optional = NULL;
+  Node *optional = NULL, *position = fn->items;
   int arguments = -1;
   const char *at = s->text + offset, *end = offset ? strstr(at, "*/") : NULL;
   while (end && at < end) {
@@ -212,28 +230,31 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
       if (key == last || (last < end && (*last == '.' || *last == '['))) {
         continue;
       }
-      Node *formal = fn->items;
-      int destructured = 0;
-      for (; formal; formal = formal->next) {
-        if (formal->a->kind != N_NAME) {
-          destructured = 1;
-        } else if (strlen(formal->a->text) == (size_t)(last - key) &&
-                   !memcmp(formal->a->text, key, last - key)) {
-          break;
+      /* A pattern has no formal name. Its tag is matched by position,
+       * excluding qualified tags for individual object properties. */
+      Node *formal = position;
+      if (position) {
+        position = position->next;
+      }
+      if (!formal || formal->a->kind == N_NAME) {
+        for (formal = fn->items; formal; formal = formal->next) {
+          if (formal->a->kind == N_NAME &&
+              strlen(formal->a->text) == (size_t)(last - key) &&
+              !memcmp(formal->a->text, key, last - key)) {
+            break;
+          }
         }
       }
       if (!formal) {
-        if (!destructured) {
-          if (arguments < 0) {
-            arguments = !(fn->flags & F_ARROW) && doc_reads_arguments(fn->a, 0);
-          }
-          if (!arguments || !doc_array_parameter(begin, close)) {
-            source_diagnostic(
-                s, key - s->text,
-                arguments ? "TS8029: JSDoc parameter has no matching parameter. Use an "
-                            "array type for arguments."
-                          : "TS8024: JSDoc parameter has no matching parameter.");
-          }
+        if (arguments < 0) {
+          arguments = !(fn->flags & F_ARROW) && doc_reads_arguments(fn->a, 0);
+        }
+        if (!arguments || !doc_array_parameter(begin, close)) {
+          source_diagnostic(
+              s, key - s->text,
+              arguments ? "TS8029: JSDoc parameter has no matching parameter. Use an "
+                          "array type for arguments."
+                        : "TS8024: JSDoc parameter has no matching parameter.");
         }
         continue;
       }
@@ -257,6 +278,18 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
                             "TS2370: A rest parameter must be of an array type.");
         }
       } else if (opt) {
+        if (formal->a->kind != N_NAME && !formal->b) {
+          source_diagnostic(s, formal->a->start,
+                            "TS2463: A binding pattern parameter cannot be optional in "
+                            "an implementation signature.");
+          if (s->arena->strict_null_checks && formal->a->kind == N_ARRAY &&
+              doc_array_parameter(begin,
+                                  finish - (finish > begin && finish[-1] == '='))) {
+            source_diagnostic(s, formal->a->start,
+                              "TS2488: An optional array must have an initializer "
+                              "before destructuring.");
+          }
+        }
         Node *entry = source_node(s, N_PARAM, formal->start);
         entry->a = formal;
         entry->next = optional;
@@ -284,6 +317,9 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   }
   if (!contextual && s->arena->no_implicit_any) {
     for (Node *p = fn->items; p; p = p->next) {
+      if (!p->annotation && !(p->flags & F_JS_DOCUMENTED) && p->a->kind != N_NAME) {
+        doc_pattern(p->a, p->b);
+      }
       if (!p->annotation && !p->b && !(p->flags & F_JS_DOCUMENTED) &&
           p->a->kind == N_NAME && strcmp(p->a->text, "this")) {
         source_diagnostic(
