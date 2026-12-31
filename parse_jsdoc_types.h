@@ -50,6 +50,9 @@ static const char *doc_template(Source *s, const char *at, const char *end, Node
     if (optional) {
       at = doc_space(at + 1, end);
     }
+    if (end - at > 5 && !memcmp(at, "const", 5) && isspace((unsigned char)at[5])) {
+      at = doc_space(at + 5, end);
+    }
     Node *param = source_node(s, N_TYPE_PARAMETER, at - s->text);
     const char *last = doc_name(at, end);
     while (last < end && isspace((unsigned char)*last) &&

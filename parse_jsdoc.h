@@ -452,7 +452,7 @@ static Node *doc_type(Source *origin, const char *begin, const char *end) {
 
 typedef struct {
   size_t satisfies_at, type_at, binding_at;
-  int initializer, unspecified_signature;
+  int initializer, unspecified_signature, wildcard;
   Node *type, *returns, *params, *templates;
 } DocAnnotation;
 
@@ -533,6 +533,91 @@ static void doc_missing_member_type(Source *s, const char *begin, const char *en
   }
 }
 
+/* Reuse the TypeScript import grammar, including renamed, default and
+ * namespace bindings. Decorations on continuation lines occupy one byte
+ * so the loader can still diagnose the original binding location. */
+static Node *import(Parser *p);
+
+static void doc_import(Parser *p, const char *tag, const char *begin, const char *end) {
+  Source *origin = p->lex.source;
+  Arena *arena = origin->arena;
+  const char prefix[] = "import type ";
+  size_t skip = sizeof prefix - 1;
+  size_t length = skip + (end - begin);
+  char *text = source_alloc(arena, length + 1);
+  memcpy(text, prefix, skip);
+  memcpy(text + skip, begin, end - begin);
+  for (char *line = text + skip; *line; line++) {
+    if (*line == '\n' || *line == '\r') {
+      while (line[1] == ' ' || line[1] == '\t') {
+        line++;
+      }
+      if (line[1] == '*') {
+        line[1] = ' ';
+      }
+    }
+  }
+  Source source = {.path = "jsdoc.ts", .arena = arena, .length = length, .text = text};
+  Parser parser = {.lex.source = &source};
+  jmp_buf trial, *saved = arena->trial;
+  int silent = arena->trial_silent;
+  size_t count = arena->diagnostic_count;
+  arena->trial = &trial;
+  arena->trial_silent = 1;
+  Node *request;
+  if (setjmp(trial)) {
+    request = NULL;
+  } else {
+    lex_next(&parser.lex);
+    request = import(&parser);
+    if (request && request->kind == N_IMPORT && request->items) {
+      Lexer path = {.source = &source};
+      lex_next(&path);
+      while (path.token.kind != TOK_END && path.token.start < parser.lex.previous_end) {
+        if (token_take(&path, "from")) {
+          if (path.token.kind == TOK_STRING) {
+            request->start = path.token.start;
+            break;
+          }
+        } else {
+          lex_next(&path);
+        }
+      }
+    }
+  }
+  arena->trial = saved;
+  arena->trial_silent = silent;
+  if (arena->diagnostic_count != count) {
+    source_discard_diagnostics(arena, count);
+  }
+  if (!request || request->kind != N_IMPORT || !request->text || !request->items) {
+    return;
+  }
+  request->source = origin;
+  request->start = request->start >= skip
+                       ? begin - origin->text + (request->start - skip)
+                       : (size_t)(tag - origin->text);
+  for (Node *b = request->items; b; b = b->next) {
+    Node *parts[] = {b, b->a, b->b};
+    for (size_t i = 0; i < 3; i++) {
+      if (parts[i]) {
+        parts[i]->source = origin;
+        parts[i]->start = begin - origin->text + (parts[i]->start - skip);
+      }
+    }
+  }
+  request->next = p->synthetic_imports;
+  p->synthetic_imports = request;
+}
+
+static const char *doc_qualified_name(const char *at, const char *end) {
+  const char *last = doc_name(at, end);
+  while (last < end && *last == '.' && doc_name(last + 1, end) > last + 1) {
+    last = doc_name(last + 1, end);
+  }
+  return last;
+}
+
 static Node *doc_define_alias(Parser *p, const char *key, const char *last, Node *type,
                               Node *params) {
   Source *s = p->lex.source;
@@ -542,7 +627,7 @@ static Node *doc_define_alias(Parser *p, const char *key, const char *last, Node
   alias->type_parameters = params;
   alias->next = p->doc_types;
   p->doc_types = alias;
-  if (p->statement_depth <= 1 && !p->class_depth && !p->function_depth) {
+  if (p->statement_depth <= 1 && !p->function_depth) {
     s->jsdoc_types = alias;
   }
   return alias;
@@ -564,6 +649,10 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     const char *after = doc_name(at, end);
     const char *name = source_text(s->arena, at, after - at);
     at = doc_space(after, end);
+    if (!doc && !strcmp(name, "import")) {
+      doc_import(p, tag, after, end);
+      continue;
+    }
     if (doc && !strcmp(name, "typedef")) {
       in_typedef = 1;
     }
@@ -620,7 +709,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       nested = !define;
       callback = !strcmp(name, "callback");
       if (callback && doc_name(at, end) > at) {
-        doc_define_alias(p, at, doc_name(at, end), NULL, params);
+        doc_define_alias(p, at, doc_qualified_name(at, end), NULL, params);
         decl_params = params;
         params = tail = NULL;
       }
@@ -628,7 +717,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     int field = alias && (!strcmp(name, "property") || !strcmp(name, "prop"));
     if (at == end || *at != '{') {
       if (define && at < end && doc_name(at, end) > at) {
-        const char *last = doc_name(at, end);
+        const char *last = doc_qualified_name(at, end);
         decl_params = params;
         alias = doc_define_alias(p, at, last, NULL, params);
         params = tail = NULL;
@@ -666,6 +755,8 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     } else if (doc && !strcmp(name, "type")) {
       const char *first = doc_space(begin, close);
       doc->type_at = first - s->text;
+      doc->wildcard =
+          first < close && *first == '*' && doc_space(first + 1, close) == close;
       doc->unspecified_signature = doc_unspecified_signature(first, close);
       if (doc->unspecified_signature) {
         const char *after = doc_space(doc_name(first, close), close);
@@ -713,7 +804,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       if (optional) {
         at++;
       }
-      const char *last = doc_name(at, end);
+      const char *last = define ? doc_qualified_name(at, end) : doc_name(at, end);
       const char *error = doc_type_error(begin, close);
       if (error && error < close) {
         if (define) {
@@ -908,6 +999,11 @@ static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
                             unsigned depth, int optional) {
   if (!value || depth == 64 || !(type = doc_resolve(p, type))) {
     return;
+  }
+  for (Node *cast = p->doc_assertions; cast; cast = cast->next) {
+    if (cast->a == value) {
+      return;
+    }
   }
   if (value->kind == N_ARRAY) {
     Node *entry = type->kind == N_TYPE_TUPLE ? type->items : NULL;
@@ -1210,6 +1306,12 @@ static void doc_annotation(Parser *p, Node *value, size_t offset, size_t locatio
   }
   doc_check_value(p, value, target, doc.satisfies_at, 0, 0);
   if (context == DOC_EXPRESSION) {
+    if (doc.wildcard) {
+      Node *cast = source_node(s, N_TYPE_NAME, doc.type_at);
+      cast->a = value;
+      cast->next = p->doc_assertions;
+      p->doc_assertions = cast;
+    }
     return;
   }
   Node *type = doc_resolve(p, doc.type);

@@ -2395,7 +2395,6 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   int outer_this = p->this_type_context, outer_enum = p->enum_initializer;
   p->this_type_context = THIS_TYPE_NORMAL;
   p->enum_initializer = 0;
-  Node *outer_doc_types = p->doc_types;
   p->class_depth++;
   p->derived = base != NULL;
   p->namespace_body = 0;
@@ -2408,7 +2407,11 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
       source_syntax_error(l->source, l->token.start, "TS1005: '}' expected.");
     }
     p->home = outer_home;
-    if (token_take(l, ";")) {
+    if (token_is(l, ";")) {
+      if (l->jsdoc && l->js_mode == JS_CHECKED) {
+        doc_definitions(p);
+      }
+      lex_next(l);
       continue;
     }
     if (!js_class && (token_is(l, ",") || token_is(l, "]") || token_is(l, ")"))) {
@@ -3693,7 +3696,6 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     private_finish(p, slots, &keys, &last_key, js_class, name, static_uses);
   }
   p->class_depth--;
-  p->doc_types = outer_doc_types;
   p->this_type_context = outer_this;
   p->enum_initializer = outer_enum;
   p->derived = outer_derived;
