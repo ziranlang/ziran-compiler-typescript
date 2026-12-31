@@ -37,4 +37,12 @@ if __name__ == '__main__':
         ('d.ts', 'declare module "lib" { export as namespace SDK; }', '1316@1:24'),
         ('d.ts', 'export namespace A { export as namespace SDK; }', '1316@1:22'),
         ('d.ts', 'export {}; declare export as namespace SDK;', '1184@1:12'),
+        ('d.ts', 'export {}; declare const await: any; declare class C extends await {}', None),
+        ('ts', 'export {}; declare const await: any;', None),
+        ('ts', 'export {}; const await = 1;', '1262@1:18'),
+        ('ts', 'import Alias = Missing;', '2503@1:16'),
+        ('ts', 'namespace N { export const x = 1; } import Alias = N; Alias.x;', None),
+        ('d.ts', 'declare const Base: any; declare class Child extends Base {}', None),
+        ('d.ts', 'declare const Base: number; declare class Child extends Base {}', '2507@1:57'),
+        ('d.ts', 'declare class Base {} declare class Child extends Base {}', None),
     ])

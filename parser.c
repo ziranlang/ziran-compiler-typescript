@@ -3280,8 +3280,11 @@ Node *parse_expression(Parser *p, int minimum) {
         (l->token.escaped || p->class_field || p->yield_scope == YIELD_PARAMETER)))) {
     parse_reserved(p, "await", l->token.start);
   }
-  int await_operator = token_is(l, "await") && (!p->function_depth || p->async_body ||
-                                                !frontend_javascript_source(l->source));
+  /* Ambient declarations have no await expression context. In particular,
+   * the brace after `extends await` starts the class body. */
+  int await_operator = !p->ambient && token_is(l, "await") &&
+                       (!p->function_depth || p->async_body ||
+                        !frontend_javascript_source(l->source));
   if (await_operator &&
       (frontend_javascript_source(l->source) ||
        (!p->static_block && !p->async_body && !p->async_parameters && !p->module))) {
@@ -4441,10 +4444,9 @@ static Node *import(Parser *p) {
       }
       Node *target = make(p, N_NAME);
       target->text = parse_name(p);
-      /* The first identifier in a qualified import alias names a namespace. */
-      if (token_is(l, ".")) {
-        target->flags |= F_NAMESPACE;
-      }
+      /* Import aliases resolve the leftmost name in namespace space even
+       * when no property access follows it. */
+      target->flags |= F_NAMESPACE;
       while (token_take(l, ".")) {
         Node *member = make(p, N_GET);
         member->text = parse_name(p);
@@ -6362,7 +6364,8 @@ static void module_binding(Node *target) {
              !strcmp(target->text, "await")) {
     source_diagnostic(target->source,
                       target->kind == N_FUNCTION ? target->name_start : target->start,
-                      "TS1262: 'await' is reserved at the top level of a module.");
+                      "TS1262: Identifier expected. 'await' is a reserved word at the "
+                      "top-level of a module.");
   }
 }
 
@@ -6396,16 +6399,18 @@ static void check_default_class_merge(Node *root, Node *item) {
   }
 }
 
-static void module_declarations(Node *root) {
+static void module_declarations(Node *root, int ambient) {
   Node *previous = NULL, *assignment = NULL;
   int other_exports = 0;
   for (Node *item = root->items; item; item = item->next) {
-    if (item->kind == N_VARIABLES) {
-      for (Node *binding = item->items; binding; binding = binding->next) {
-        module_binding(binding->a);
+    if (!ambient && !(item->flags & F_AMBIENT)) {
+      if (item->kind == N_VARIABLES) {
+        for (Node *binding = item->items; binding; binding = binding->next) {
+          module_binding(binding->a);
+        }
+      } else if (item->kind == N_FUNCTION) {
+        module_binding(item);
       }
-    } else if (item->kind == N_FUNCTION) {
-      module_binding(item);
     }
     if (item->kind == N_EXPR && (item->flags & F_EXPORT) && item->text &&
         !strcmp(item->text, "=")) {
@@ -6560,7 +6565,7 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
       }
     }
     if (module && !frontend_javascript_source(s)) {
-      module_declarations(root);
+      module_declarations(root, p.ambient);
     }
     if (!module && !frontend_javascript_source(s)) {
       for (Node *item = root->items; item; item = item->next) {

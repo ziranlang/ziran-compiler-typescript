@@ -1862,6 +1862,25 @@ static Node *inherited_parameter(Node *base, Node *param, size_t index,
   return copy;
 }
 
+/* A declared variable used in a heritage clause denotes its constructor
+ * value. Ambient classes themselves already have a matching instance type. */
+static int declared_base_value(Parser *p, Node *base) {
+  if (base->kind != N_NAME || !p->module_body || p->namespace_body) {
+    return 0;
+  }
+  for (Node *item = p->module_body->items; item; item = item->next) {
+    if (item->kind != N_VARIABLES || !(item->flags & F_AMBIENT)) {
+      continue;
+    }
+    for (Node *b = item->items; b; b = b->next) {
+      if (b->a && b->a->kind == N_NAME && !strcmp(b->a->text, base->text)) {
+        return !b->annotation || !b->annotation->declaring_class;
+      }
+    }
+  }
+  return 0;
+}
+
 /* Native component libraries export host objects with extend(initializer).
  * A local value, including a later declaration, uses the ordinary constructor
  * protocol. A host library can also be imported by a relative path. */
@@ -2265,7 +2284,8 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
    * Its constructor type, rather than a same-named type, determines the
    * inherited members and the implicit constructor signature. */
   int value_base = base && !source_base && !js_class && !null_base && !error_base &&
-                   !element && (!p->ambient || base->kind == N_CALL) &&
+                   !element &&
+                   (!p->ambient || base->kind == N_CALL || declared_base_value(p, base)) &&
                    !web_script(l->source) && !imported_class_adapter(p, base);
   if (value_base) {
     char *key = class_binding_name(p, factory, "Base");
