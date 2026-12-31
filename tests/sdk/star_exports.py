@@ -309,10 +309,10 @@ def main():
         check_resolution(folder)
         expect(folder, 'main.ts', 'a 3 4 6 5 q 1 2 false false\n')
         expect(folder, 'main.js', 'a 6 7 Box,f,own\n')
-        for file, missing in ('conflict.ts', 'same'), ('default.ts', 'default'):
+        for file, message in (('conflict.ts', "has no exported member 'same'"),
+                              ('default.ts', 'does not export default')):
             _, built = compile_file(folder / file)
-            assert built.returncode and f'does not export {missing}' in built.stderr, (
-                file, built.stderr)
+            assert built.returncode and message in built.stderr, (file, built.stderr)
     print('star exports PASS')
 
 
