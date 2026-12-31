@@ -4404,6 +4404,10 @@ static Node *import(Parser *p) {
       }
       Node *target = make(p, N_NAME);
       target->text = parse_name(p);
+      /* The first identifier in a qualified import alias names a namespace. */
+      if (token_is(l, ".")) {
+        target->flags |= F_NAMESPACE;
+      }
       while (token_take(l, ".")) {
         Node *member = make(p, N_GET);
         member->text = parse_name(p);
