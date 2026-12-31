@@ -1835,6 +1835,9 @@
 {"GPUSupportedFeatures", 0, "ReadonlySet<string>"},
 {"WGSLLanguageFeatures", 0, "ReadonlySet<string>"},
 {"EventListener", 0, "(evt: Event) => void"},
+{"VoidFunction", 0, "() => void"},
+{"RTCPeerConnectionErrorCallback", 0, "(error: DOMException) => void"},
+{"RTCSessionDescriptionCallback", 0, "(description: RTCSessionDescriptionInit) => void"},
 {"ErrorCallback", 0, "(err: DOMException) => void"},
 {"FileCallback", 0, "(file: File) => void"},
 {"FileSystemEntriesCallback", 0, "(entries: FileSystemEntry[]) => void"},
@@ -2057,6 +2060,28 @@
     "{"
     "readonly expires: EpochTimeStamp;"
     "getFingerprints(): RTCDtlsFingerprint[];"
+    "}"
+},
+{"RTCEncodedAudioFrame", 0,
+    "{"
+    "data: ArrayBuffer;"
+    "readonly timestamp: number;"
+    "getMetadata(): RTCEncodedAudioFrameMetadata;"
+    "}"
+},
+{"RTCEncodedVideoFrame", 0,
+    "{"
+    "data: ArrayBuffer;"
+    "readonly timestamp: number;"
+    "readonly type: EncodedVideoChunkType;"
+    "getMetadata(): RTCEncodedVideoFrameMetadata;"
+    "}"
+},
+{"RTCSessionDescription", 0,
+    "{"
+    "readonly sdp: string;"
+    "readonly type: RTCSdpType;"
+    "toJSON(): RTCSessionDescriptionInit;"
     "}"
 },
 {"RTCRtpScriptTransform", 0,
@@ -2393,6 +2418,8 @@
 },
 {"ReadableStreamAsyncIterator", LIBRARY_ALIAS, "<T>AsyncIteratorObject<T, undefined, unknown>"},
 {"Body", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>;}"},
+{"RTCAnswerOptions", LIBRARY_ALIAS, "{}"},
+{"RTCOfferAnswerOptions", LIBRARY_ALIAS, "{}"},
 {"CSSRule", LIBRARY_ALIAS, "{cssText: string; readonly parentRule: CSSRule | null; readonly parentStyleSheet: CSSStyleSheet | null; readonly type: number; readonly STYLE_RULE: 1; readonly CHARSET_RULE: 2; readonly IMPORT_RULE: 3; readonly MEDIA_RULE: 4; readonly FONT_FACE_RULE: 5; readonly PAGE_RULE: 6; readonly MARGIN_RULE: 9; readonly NAMESPACE_RULE: 10; readonly KEYFRAMES_RULE: 7; readonly KEYFRAME_RULE: 8; readonly SUPPORTS_RULE: 12; readonly COUNTER_STYLE_RULE: 11; readonly FONT_FEATURE_VALUES_RULE: 14;}"},
 {"CSSFontFaceRule", LIBRARY_ALIAS, "{cssText: string; readonly parentRule: CSSRule | null; readonly parentStyleSheet: CSSStyleSheet | null; readonly type: number; readonly STYLE_RULE: 1; readonly CHARSET_RULE: 2; readonly IMPORT_RULE: 3; readonly MEDIA_RULE: 4; readonly FONT_FACE_RULE: 5; readonly PAGE_RULE: 6; readonly MARGIN_RULE: 9; readonly NAMESPACE_RULE: 10; readonly KEYFRAMES_RULE: 7; readonly KEYFRAME_RULE: 8; readonly SUPPORTS_RULE: 12; readonly COUNTER_STYLE_RULE: 11; readonly FONT_FEATURE_VALUES_RULE: 14; get style(): CSSStyleDeclaration; set style(cssText: string);}"},
 {"CSSFontFeatureValuesRule", LIBRARY_ALIAS, "{cssText: string; readonly parentRule: CSSRule | null; readonly parentStyleSheet: CSSStyleSheet | null; readonly type: number; readonly STYLE_RULE: 1; readonly CHARSET_RULE: 2; readonly IMPORT_RULE: 3; readonly MEDIA_RULE: 4; readonly FONT_FACE_RULE: 5; readonly PAGE_RULE: 6; readonly MARGIN_RULE: 9; readonly NAMESPACE_RULE: 10; readonly KEYFRAMES_RULE: 7; readonly KEYFRAME_RULE: 8; readonly SUPPORTS_RULE: 12; readonly COUNTER_STYLE_RULE: 11; readonly FONT_FEATURE_VALUES_RULE: 14; fontFamily: string;}"},
@@ -3234,6 +3261,72 @@
     "addEventListener<K extends keyof RTCDataChannelEventMap>(type: K, listener: (this: RTCDataChannel, ev: RTCDataChannelEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;"
     "addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;"
     "removeEventListener<K extends keyof RTCDataChannelEventMap>(type: K, listener: (this: RTCDataChannel, ev: RTCDataChannelEventMap[K]) => any, options?: boolean | EventListenerOptions): void;"
+    "removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;"
+    "dispatchEvent(event: Event): boolean;"
+    "}"
+},
+{"RTCPeerConnection", 0,
+    "{"
+    "readonly canTrickleIceCandidates: boolean | null;"
+    "readonly connectionState: RTCPeerConnectionState;"
+    "readonly currentLocalDescription: RTCSessionDescription | null;"
+    "readonly currentRemoteDescription: RTCSessionDescription | null;"
+    "readonly iceConnectionState: RTCIceConnectionState;"
+    "readonly iceGatheringState: RTCIceGatheringState;"
+    "readonly localDescription: RTCSessionDescription | null;"
+    "onconnectionstatechange: ((this: RTCPeerConnection, ev: Event) => any) | null;"
+    "ondatachannel: ((this: RTCPeerConnection, ev: RTCDataChannelEvent) => any) | null;"
+    "onicecandidate: ((this: RTCPeerConnection, ev: RTCPeerConnectionIceEvent) => any) | null;"
+    "onicecandidateerror: ((this: RTCPeerConnection, ev: RTCPeerConnectionIceErrorEvent) => any) | null;"
+    "oniceconnectionstatechange: ((this: RTCPeerConnection, ev: Event) => any) | null;"
+    "onicegatheringstatechange: ((this: RTCPeerConnection, ev: Event) => any) | null;"
+    "onnegotiationneeded: ((this: RTCPeerConnection, ev: Event) => any) | null;"
+    "onsignalingstatechange: ((this: RTCPeerConnection, ev: Event) => any) | null;"
+    "ontrack: ((this: RTCPeerConnection, ev: RTCTrackEvent) => any) | null;"
+    "readonly pendingLocalDescription: RTCSessionDescription | null;"
+    "readonly pendingRemoteDescription: RTCSessionDescription | null;"
+    "readonly remoteDescription: RTCSessionDescription | null;"
+    "readonly sctp: RTCSctpTransport | null;"
+    "readonly signalingState: RTCSignalingState;"
+    "addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void>;"
+    "addIceCandidate(candidate: RTCIceCandidateInit | null, successCallback: VoidFunction, failureCallback: RTCPeerConnectionErrorCallback): Promise<void>;"
+    "addTrack(track: MediaStreamTrack, ...streams: MediaStream[]): RTCRtpSender;"
+    "addTransceiver(trackOrKind: MediaStreamTrack | string, init?: RTCRtpTransceiverInit): RTCRtpTransceiver;"
+    "close(): void;"
+    "createAnswer(options?: RTCAnswerOptions): Promise<RTCSessionDescriptionInit>;"
+    "createAnswer(successCallback: RTCSessionDescriptionCallback, failureCallback: RTCPeerConnectionErrorCallback): Promise<void>;"
+    "createDataChannel(label: string, dataChannelDict?: RTCDataChannelInit): RTCDataChannel;"
+    "createOffer(options?: RTCOfferOptions): Promise<RTCSessionDescriptionInit>;"
+    "createOffer(successCallback: RTCSessionDescriptionCallback, failureCallback: RTCPeerConnectionErrorCallback, options?: RTCOfferOptions): Promise<void>;"
+    "getConfiguration(): RTCConfiguration;"
+    "getReceivers(): RTCRtpReceiver[];"
+    "getSenders(): RTCRtpSender[];"
+    "getStats(selector?: MediaStreamTrack | null): Promise<RTCStatsReport>;"
+    "getTransceivers(): RTCRtpTransceiver[];"
+    "removeTrack(sender: RTCRtpSender): void;"
+    "restartIce(): void;"
+    "setConfiguration(configuration?: RTCConfiguration): void;"
+    "setLocalDescription(description?: RTCLocalSessionDescriptionInit): Promise<void>;"
+    "setLocalDescription(description: RTCLocalSessionDescriptionInit, successCallback: VoidFunction, failureCallback: RTCPeerConnectionErrorCallback): Promise<void>;"
+    "setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void>;"
+    "setRemoteDescription(description: RTCSessionDescriptionInit, successCallback: VoidFunction, failureCallback: RTCPeerConnectionErrorCallback): Promise<void>;"
+    "addEventListener<K extends keyof RTCPeerConnectionEventMap>(type: K, listener: (this: RTCPeerConnection, ev: RTCPeerConnectionEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;"
+    "addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;"
+    "removeEventListener<K extends keyof RTCPeerConnectionEventMap>(type: K, listener: (this: RTCPeerConnection, ev: RTCPeerConnectionEventMap[K]) => any, options?: boolean | EventListenerOptions): void;"
+    "removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;"
+    "dispatchEvent(event: Event): boolean;"
+    "}"
+},
+{"RTCSctpTransport", 0,
+    "{"
+    "readonly maxChannels: number | null;"
+    "readonly maxMessageSize: number;"
+    "onstatechange: ((this: RTCSctpTransport, ev: Event) => any) | null;"
+    "readonly state: RTCSctpTransportState;"
+    "readonly transport: RTCDtlsTransport;"
+    "addEventListener<K extends keyof RTCSctpTransportEventMap>(type: K, listener: (this: RTCSctpTransport, ev: RTCSctpTransportEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;"
+    "addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;"
+    "removeEventListener<K extends keyof RTCSctpTransportEventMap>(type: K, listener: (this: RTCSctpTransport, ev: RTCSctpTransportEventMap[K]) => any, options?: boolean | EventListenerOptions): void;"
     "removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;"
     "dispatchEvent(event: Event): boolean;"
     "}"
@@ -8918,6 +9011,47 @@
     "iceRestart?: boolean;"
     "offerToReceiveAudio?: boolean;"
     "offerToReceiveVideo?: boolean;"
+    "}"
+},
+{"RTCOutboundRtpStreamStats", LIBRARY_ALIAS,
+    "{"
+    "active?: boolean;"
+    "firCount?: number;"
+    "frameHeight?: number;"
+    "frameWidth?: number;"
+    "framesEncoded?: number;"
+    "framesPerSecond?: number;"
+    "framesSent?: number;"
+    "headerBytesSent?: number;"
+    "hugeFramesSent?: number;"
+    "keyFramesEncoded?: number;"
+    "mediaSourceId?: string;"
+    "mid?: string;"
+    "nackCount?: number;"
+    "pliCount?: number;"
+    "qpSum?: number;"
+    "qualityLimitationDurations?: Record<string, number>;"
+    "qualityLimitationReason?: \"none\" | \"bandwidth\" | \"cpu\" | \"other\";"
+    "qualityLimitationResolutionChanges?: number;"
+    "remoteId?: string;"
+    "retransmittedBytesSent?: number;"
+    "retransmittedPacketsSent?: number;"
+    "rid?: string;"
+    "rtxSsrc?: number;"
+    "scalabilityMode?: string;"
+    "targetBitrate?: number;"
+    "totalEncodeTime?: number;"
+    "totalEncodedBytesTarget?: number;"
+    "totalPacketSendDelay?: number;"
+    "bytesSent?: number;"
+    "packetsSent?: number;"
+    "codecId?: string;"
+    "kind: string;"
+    "ssrc: number;"
+    "transportId?: string;"
+    "id: string;"
+    "timestamp: number;"
+    "type: \"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\";"
     "}"
 },
 {"RTCPeerConnectionIceErrorEventInit", 0,
