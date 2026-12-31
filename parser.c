@@ -534,6 +534,9 @@ static Node *return_annotation(Parser *p) {
 static Node *function(Parser *p, int declaration, int is_async) {
   Lexer *l = &p->lex;
   Node *n = make(p, N_FUNCTION);
+  int check_locals = declaration && l->source->arena->no_implicit_any &&
+                     (!frontend_javascript_source(l->source) ||
+                      (l->js_mode == JS_CHECKED && !l->jsdoc));
   Node *outer_home = p->home;
   p->home = NULL;
   if (is_async) {
@@ -717,7 +720,7 @@ static Node *function(Parser *p, int declaration, int is_async) {
     n->items = param;
   }
   if (generator) {
-    generator_body(n);
+    lower_generator(n, check_locals && !n->annotation);
   }
   return !declaration && n->text ? scoped_expression(n, n->text) : n;
 }

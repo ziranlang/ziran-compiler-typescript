@@ -26,6 +26,13 @@ CASES = [
     ('ts', 'class C { async *get() {} }', None),
     ('ts', 'for await (const x in y) {}', '1005@1:20'),
     ('ts', 'async function f() { for await (const x of [1]) {} }', None),
+    ('ts', 'function* g() { let x; x = yield 1; }', '7057@1:28'),
+    ('ts', 'function* g() { let x = 0; x = yield 1; }', None),
+    ('ts', 'function* g() { let x = []; yield* x; }', '7034@1:21'),
+    ('ts', 'function* g() { let x = []; x.push(1); yield* x; }', None),
+    ('js', 'function* g() { var x; while (true) { x = yield x; } }', '7057@1:43'),
+    ('js', 'function* g() { let x = yield 1; }', '7057@1:25'),
+    ('js', 'function* g() { yield 1; }', None),
     ('ts', '_0.0e-1', '1434@1:1'),
     ('ts', '._', '1128@1:1'),
     ('ts', 'const _0 = 1_000; _0; .5e-1;', None),
@@ -36,6 +43,9 @@ def check(compiler):
     with tempfile.TemporaryDirectory() as directory:
         for suffix, source, expected in CASES:
             path = Path(directory) / ('example.' + suffix)
+            if suffix == 'js':
+                (path.parent / 'tsconfig.json').write_text(
+                    '{"compilerOptions":{"allowJs":true,"checkJs":true,"strict":true,"noEmit":true}}')
             path.write_text(source)
             result = subprocess.run([compiler, 'check', path], capture_output=True, text=True)
             output = result.stderr or result.stdout

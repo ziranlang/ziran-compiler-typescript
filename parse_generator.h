@@ -6,6 +6,7 @@
 typedef struct {
   Node *at, *body, *locals, *dispatch, *tail;
   int states, async, delegates, temps;
+  int check_locals;
   int python;     /* Python owns the request and rejects concurrent resumes. */
   int ecma_async; /* ECMAScript queues requests and awaits yielded values. */
 } Generator;
@@ -1525,8 +1526,9 @@ static Node *gen_method(Generator *g, const char *name, int operation) {
   return property;
 }
 
-static void generator_body(Node *fn) {
-  Generator g = {.at = fn, .async = !!(fn->flags & F_ASYNC)};
+static void lower_generator(Node *fn, int check_locals) {
+  Generator g = {.at = fn, .async = !!(fn->flags & F_ASYNC),
+                 .check_locals = check_locals};
   const char *extension = strrchr(fn->source->path, '.');
   g.python = extension && !strcmp(extension, ".py");
   g.ecma_async = g.async && !g.python;
@@ -1659,4 +1661,8 @@ static void generator_body(Node *fn) {
     fn->annotation->flags |= F_GENERATOR; /* Inferred, not a source annotation. */
     fn->annotation->items = gen_node(&g, N_TYPE_NAME, "any");
   }
+}
+
+static void generator_body(Node *fn) {
+  lower_generator(fn, 0);
 }

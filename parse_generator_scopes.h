@@ -73,6 +73,7 @@ typedef struct GenName {
   const char *name, *made; /* As written, and as the frame has it. */
   GenScope *scope;
   Node *function; /* What a function declaration of a block declares. */
+  Node *inferred; /* Unannotated local before its first use. */
   int captured, boxed, turn;
 } GenName;
 
@@ -166,11 +167,19 @@ static void gen_declare_vars(GenNames *s, GenScope *scope, Node *n) {
   }
 }
 
-static void gen_use(GenNames *s, GenScope *scope, Node *n) {
+static GenName *gen_lookup(GenScope *scope, Node *n) {
   GenName *name = NULL;
   for (GenScope *at = scope; at && !name; at = at->outer) {
     for (name = at->names; name && strcmp(name->name, n->text); name = name->next) {
     }
+  }
+  return name;
+}
+
+static void gen_use(GenNames *s, GenScope *scope, Node *n) {
+  GenName *name = gen_lookup(scope, n);
+  if (name) {
+    name->inferred = NULL;
   }
   GenUse *use = source_alloc(s->g->at->source->arena, sizeof *use);
   *use = (GenUse){.n = n, .name = name, .closure = scope->closure};
@@ -234,6 +243,34 @@ static void gen_walk_function(GenNames *s, GenScope *scope, Node *n) {
   gen_walk(s, own, n->a);
 }
 
+/* Lowering splits initializers from their declarations and replaces a
+ * consumed yield with #sent. Check the first read before either rewrite.
+ * Subsequent uses can depend on writes or array mutations in other states. */
+static void gen_check_yield(GenScope *scope, Node *yield, Node *target) {
+  Node *value = yield->a;
+  if (value && value->kind == N_NAME && value->text) {
+    GenName *name = gen_lookup(scope, value);
+    Node *binding = name ? name->inferred : NULL;
+    if (binding && binding->b && binding->b->kind == N_ARRAY && !binding->b->items) {
+      name->inferred = NULL;
+      source_diagnostic(value->source, binding->a->start,
+                        "TS7034: Variable '%s' implicitly has type 'any[]' in some "
+                        "locations where its type cannot be determined.", value->text);
+      source_diagnostic(value->source, value->start,
+                        "TS7005: Variable '%s' implicitly has an 'any[]' type.",
+                        value->text);
+    }
+  }
+  if (target && !yield->text) {
+    GenName *name = target->kind == N_NAME ? gen_lookup(scope, target) : NULL;
+    if (target->kind == N_BIND || (name && name->inferred && !name->inferred->b)) {
+      source_diagnostic(yield->source, yield->start,
+                        "TS7057: 'yield' implicitly results in an 'any' type because "
+                        "its containing generator lacks a return-type annotation.");
+    }
+  }
+}
+
 static void gen_walk(GenNames *s, GenScope *scope, Node *n) {
   if (!n) {
     return;
@@ -281,12 +318,34 @@ static void gen_walk(GenNames *s, GenScope *scope, Node *n) {
     }
     scope = own;
   }
+  if (s->g->check_locals && !scope->closure) {
+    if (n->kind == N_BINARY && !strcmp(n->text, "=") && n->a->kind == N_NAME &&
+        n->a->text && n->b && n->b->kind == N_YIELD) {
+      gen_check_yield(scope, n->b, n->a);
+    } else if (n->kind == N_BIND && !n->annotation && n->b &&
+               n->b->kind == N_YIELD && frontend_javascript_source(n->source)) {
+      gen_check_yield(scope, n->b, n);
+    } else if (n->kind == N_YIELD) {
+      gen_check_yield(scope, n, NULL);
+    }
+  }
   gen_walk(s, scope, n->a);
   gen_walk(s, scope, n->b);
   gen_walk(s, scope, n->c);
   gen_walk(s, scope, n->d);
   gen_walk_type(s, scope, n->annotation, 0);
   gen_walk_list(s, scope, n->items);
+  if (s->g->check_locals && !scope->closure && n->kind == N_VARIABLES) {
+    for (Node *b = n->items; b; b = b->next) {
+      if (!b->annotation && b->a && b->a->kind == N_NAME && b->a->text &&
+          (!b->b || (b->b->kind == N_ARRAY && !b->b->items))) {
+        GenName *local = gen_lookup(scope, b->a);
+        if (local) {
+          local->inferred = b;
+        }
+      }
+    }
+  }
 }
 
 /* The part after the unit separator tells variables apart and is no part of a
