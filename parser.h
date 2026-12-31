@@ -41,9 +41,6 @@ typedef struct {
   unsigned statement_depth, loop_depth, switch_depth, jump_depth;
 } Parser;
 
-int typescript_predefined_type(const char *);
-Node *parse_class_factory(Node *);
-Node *parse_class_receiver(Node *);
 void parse_infer_class_name(Node *left, Node *rhs);
 void parse_resolution_mode(Parser *, const char *);
 Node *parse_expression(Parser *, int);
@@ -81,7 +78,6 @@ const char *parse_property_name(Parser *);
 void parse_check_literal(Parser *);
 void parse_semicolon(Parser *);
 void parse_expected(Parser *, const char *);
-void parse_pair_computed_accessors(Node *getter, Node *setter);
 void parse_member_name(Parser *, Node *, int type_member);
 int parse_pattern_signature(Lexer);
 void signature_parameters(Node *, int function_type);
