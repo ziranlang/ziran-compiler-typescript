@@ -2110,6 +2110,14 @@ static void doc_class_member(Node *shape, Node *member, size_t doc, int method) 
     const char *first = doc_space(result + 1, end), *last = doc_name(first, end);
     if (last > first && doc_space(last, end) < end && *doc_space(last, end) == '}') {
       type = source_text(s->arena, first, last - first);
+      if (method && !typescript_predefined_type(type) &&
+          !doc_class_tag(s, doc, "template", NULL, &end)) {
+        Node *prior = s->jsdoc_references;
+        doc_type(s, first, last);
+        for (Node *ref = s->jsdoc_references; ref != prior; ref = ref->next) {
+          ref->type_parameters = shape->type_parameters;
+        }
+      }
     }
   } else if (method) {
     Node *body = member->b ? member->b->a : NULL;
@@ -2162,11 +2170,6 @@ static void doc_class_contracts(Parser *p, Node *shape, Node *constructor, size_
   }
   Source *s = shape->source;
   const char *end, *at = NULL;
-  Node *tail = NULL;
-  while ((at = doc_class_tag(s, doc, "template", at, &end))) {
-    at = doc_template(s, at, end, &shape->type_parameters, &tail);
-  }
-  at = NULL;
   while ((at = doc_class_tag(s, doc, "implements", at, &end))) {
     if (at < end && *at == '{') {
       at = doc_space(at + 1, end);
@@ -2377,6 +2380,11 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   Node *documented = NULL;
   if (js_class && l->js_mode == JS_CHECKED && name) {
     documented = class_node(name, N_TYPE_OBJECT, name->text);
+    const char *end, *at = NULL;
+    Node *tail = NULL;
+    while ((at = doc_class_tag(l->source, class_doc, "template", at, &end))) {
+      at = doc_template(l->source, at, end, &documented->type_parameters, &tail);
+    }
     documented->a = base && base->kind == N_NAME ? doc_class_shape(p, base) : NULL;
     if (!documented->a && base) {
       documented->a = class_node(base, N_NAME, NULL);

@@ -1458,6 +1458,17 @@ static int doc_bad_assignment(Parser *p, Node *source, Node *target) {
 
 static void doc_expression(Parser *p, Node *expr) {
   doc_writes(p, expr);
+  if (expr && expr->kind == N_CALL && expr->a && expr->a->kind == N_GET) {
+    Node *root = expr->a->a;
+    if (root && root->kind == N_NAME &&
+        (!strcmp(root->text, "console") || !strcmp(root->text, "document"))) {
+      Node *ref = source_node(root->source, N_CALL, root->start);
+      ref->text = root->text;
+      ref->a = root;
+      ref->next = root->source->jsdoc_references;
+      root->source->jsdoc_references = ref;
+    }
+  }
   if (!expr) {
     return;
   }

@@ -53,6 +53,15 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("class C {\n/** @returns {false} */ test() { return false; } }", {}, []),
+    ("console.log(1);", {"lib": ["ESNext", "DOM"]}, []),
+    ("console.log(1);", {}, ["2584@1:1"]),
+    ("document.write(\"x\");", {}, ["2584@1:1"]),
+    ("const console={log(){}}; console.log();", {}, []),
+    ("function f(){const console={log(){}};console.log();}", {}, []),
+    ("// @ts-nocheck\nconsole.log(1);", {}, []),
+    ("class A {\n/** @returns {Missing} */ f(){ throw 1; } }", {}, ["2304@2:15"]),
+    ("/** @template T */ class A {\n/** @returns {T} */ f(){ throw 1; } }", {}, []),
     ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:string,b:string[]}>} */\nclass B extends A {}", {}, []),
     ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:string,b:string}>} */\nclass B extends A {}", {}, ["2344@4:17"]),
     ("/** @typedef {{a:string|number,b:string[]|boolean}} Foo */\n/** @template {Foo} T */\nclass A {}\n/** @extends {A<{a:boolean,b:boolean}>} */\nclass B extends A {}", {}, ["2344@4:17"]),
@@ -606,6 +615,22 @@ def verify_check_js(compiler, output, env, results):
         entry = source.with_name("consumer.ts")
         source.with_name("unlisted.js").write_text("const outside = 1;")
         scripts = [
+            ("/** @import { A } from './lib' */\n/** @import { A } from './lib' */\n"
+             "/** @type {number} */ var x;", "var x: number;", []),
+            ("/** @type {string} */ var x;", "var x: number;", ["2403"]),
+            ("/** @type {string} */ var x;", "var x: string;", []),
+            ("/** @type {String} */ var x;", "var x: string;", []),
+            ("/** @type {Object} */ var x;", "var x: any;", ["2403"]),
+            ("/** @type {Object} */ var x;", "var x: object;", ["2403"]),
+            ("/** @type {object} */ var x;", "var x: any;", ["2403"]),
+            ("/** @type {boolean} */ var x;", "var x: any;", ["2403"]),
+            ("/** @type {any} */ var x;", "var x: number;", ["2403"]),
+            ("/** @type {Number} */ var x;", "var x: number;", []),
+            ("/** @type {Number} */ var x;", "var x: Number;", ["2403"]),
+            ("/** @type {Object} */ var x;", "var x: Object;", []),
+            ("/** @type {object} */ var x;", "var x: object;", []),
+            ("/** @type {number} */ var x;\nexport {};", "var x:string;", []),
+            ("/** @type {number} */ var x;\nmodule.exports={};", "var x:string;", []),
             ("const x = 1;", "const y: number = x;", []),
             ("const x = 1;", "const y: string = x;", ["2322"]),
             ("const x = 1;", "x();", ["2349"]),
@@ -661,6 +686,9 @@ def verify_check_js(compiler, output, env, results):
             if run.returncode != int(bool(expected)) or actual != expected:
                 raise AssertionError((js, local, name, expected, run.returncode, run.stderr))
         writes = [
+            ("class C {} module.exports = {C};", "const {C} = require('./entry');\n"
+             "/** @type {C[]} */ let c;\nclass X {\n/** @returns {C} */ make(){return new C();} }", ["2749", "2749"]),
+            ("const console = {log(){}};", "console.log();", []),
             ("const a = {}; a.d = function() {};", "a.d.prototype = {};", []),
             ("function C() {}", "C.prototype.foo = function() {};", []),
             ("function C() {} export {};", "C.prototype.foo = 1;", ["2304"]),

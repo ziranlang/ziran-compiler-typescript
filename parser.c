@@ -3282,9 +3282,9 @@ Node *parse_expression(Parser *p, int minimum) {
   }
   /* Ambient declarations have no await expression context. In particular,
    * the brace after `extends await` starts the class body. */
-  int await_operator = !p->ambient && token_is(l, "await") &&
-                       (!p->function_depth || p->async_body ||
-                        !frontend_javascript_source(l->source));
+  int await_operator =
+      !p->ambient && token_is(l, "await") &&
+      (!p->function_depth || p->async_body || !frontend_javascript_source(l->source));
   if (await_operator &&
       (frontend_javascript_source(l->source) ||
        (!p->static_block && !p->async_body && !p->async_parameters && !p->module))) {
@@ -4415,7 +4415,8 @@ static Node *import(Parser *p) {
       if (token_take(&external, "require") && token_take(&external, "(")) {
         *l = external;
         if (token_is(l, ")")) {
-          source_syntax_error(l->source, l->token.start, "TS1109: Expression expected.");
+          source_syntax_error(l->source, l->token.start,
+                              "TS1109: Expression expected.");
         }
         if (l->token.kind != TOK_STRING) {
           source_error(l->source, l->token.start, "TS1141: String literal expected.");
@@ -4478,9 +4479,10 @@ static Node *import(Parser *p) {
     if (type_specifier(l)) {
       check_js_type_import(l, l->token.start, "import...type");
       if (n->flags & F_TYPE_ONLY) {
-        source_diagnostic(l->source, l->token.start,
-                          "TS2206: The 'type' modifier cannot be used on a named import "
-                          "when 'import type' is used on its import statement.");
+        source_diagnostic(
+            l->source, l->token.start,
+            "TS2206: The 'type' modifier cannot be used on a named import "
+            "when 'import type' is used on its import statement.");
       }
       lex_next(l);
       name->flags |= F_TYPE_ONLY;
@@ -4707,6 +4709,15 @@ Node *parse_statement(Parser *p) {
           doc_annotation(p, binding->b, doc,
                          binding->a ? binding->a->start : binding->start,
                          DOC_INITIALIZER, local);
+          if ((result->flags & F_VAR) && !p->function_depth &&
+              p->statement_depth == 1 && local && local->type) {
+            Source *s = binding->source;
+            Node *decl = source_node(s, N_BIND, binding->a->start);
+            decl->text = local->name;
+            decl->annotation = local->type;
+            decl->next = s->jsdoc_references;
+            s->jsdoc_references = decl;
+          }
         }
         jsdoc_declaration(binding->b, binding == result->items ? doc : 0, 0);
       }
@@ -4930,8 +4941,9 @@ static Node *parse_statement_body(Parser *p) {
       n->a->text = parse_name(p);
       parse_semicolon(p);
       if (p->nested_statement || p->namespace_body) {
-        source_diagnostic(l->source, n->start,
-                          "TS1316: Global module exports may only appear at top level.");
+        source_diagnostic(
+            l->source, n->start,
+            "TS1316: Global module exports may only appear at top level.");
       }
       return n;
     }
@@ -4952,9 +4964,10 @@ static Node *parse_statement_body(Parser *p) {
       /* Declaration files describe the exported entity without emitting a
        * CommonJS assignment. Both forms still bind the right-hand side. */
       if (!p->ambient) {
-        source_diagnostic(l->source, n->start,
-                          "TS1203: Export assignment cannot be used when targeting "
-                          "ECMAScript modules. Consider using 'export default' instead.");
+        source_diagnostic(
+            l->source, n->start,
+            "TS1203: Export assignment cannot be used when targeting "
+            "ECMAScript modules. Consider using 'export default' instead.");
       }
       n->kind = N_EXPR;
       n->flags = F_EXPORT;
@@ -5084,9 +5097,10 @@ static Node *parse_statement_body(Parser *p) {
         if (modifier) {
           check_js_type_import(l, l->token.start, "export...type");
           if (type_only) {
-            source_diagnostic(l->source, l->token.start,
-                              "TS2207: The 'type' modifier cannot be used on a named "
-                              "export when 'export type' is used on its export statement.");
+            source_diagnostic(
+                l->source, l->token.start,
+                "TS2207: The 'type' modifier cannot be used on a named "
+                "export when 'export type' is used on its export statement.");
           }
           lex_next(l);
         }
@@ -6557,10 +6571,11 @@ Node *source_parse_unit(Source *s, int website, unsigned unit) {
         if (item->kind == N_EMPTY && item->a && item->text &&
             !strcmp(item->text, "as namespace")) {
           source_diagnostic(s, item->start,
-                            !module ? "TS1314: Global module exports may only appear in "
-                                      "module files."
-                                    : "TS1315: Global module exports may only appear in "
-                                      "declaration files.");
+                            !module
+                                ? "TS1314: Global module exports may only appear in "
+                                  "module files."
+                                : "TS1315: Global module exports may only appear in "
+                                  "declaration files.");
         }
       }
     }
