@@ -131,3 +131,251 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
     }
   }
 }
+
+/* Parse only the delimited type, with the TypeScript grammar. JSDoc also
+ * permits syntax outside that grammar. Never let a speculative parse consume
+ * program tokens or publish diagnostics against the temporary source. */
+static Node *doc_type(Arena *arena, const char *begin, const char *end) {
+  Source *s = source_alloc(arena, sizeof *s);
+  *s = (Source){.path = "jsdoc.ts",
+                .arena = arena,
+                .length = end - begin,
+                .text = source_text(arena, begin, end - begin)};
+  Parser parser = {.lex.source = s};
+  jmp_buf trial, *saved = arena->trial;
+  int silent = arena->trial_silent;
+  size_t count = arena->diagnostic_count;
+  arena->trial = &trial;
+  arena->trial_silent = 1;
+  Node *type;
+  if (setjmp(trial)) {
+    type = NULL;
+  } else {
+    lex_next(&parser.lex);
+    type = parse_type(&parser);
+    if (parser.lex.token.kind != TOK_END || arena->diagnostic_count != count) {
+      type = NULL;
+    }
+  }
+  arena->trial = saved;
+  arena->trial_silent = silent;
+  if (arena->diagnostic_count != count) {
+    source_discard_diagnostics(arena, count);
+  }
+  return type;
+}
+
+static Node *doc_tags(Parser *p, const char *start, const char *end, size_t *location) {
+  Source *s = p->lex.source;
+  Node *alias = NULL, *target = NULL;
+  const char *at = start;
+  while (at < end && (at = memchr(at, '@', end - at))) {
+    const char *tag = at++;
+    if (tag != start && tag[-1] != '*' && !isspace((unsigned char)tag[-1])) {
+      continue;
+    }
+    const char *after = doc_name(at, end);
+    const char *name = source_text(s->arena, at, after - at);
+    at = doc_space(after, end);
+    int define = !location && !strcmp(name, "typedef");
+    if (define || !strcmp(name, "callback")) {
+      alias = NULL;
+    }
+    int field = alias && (!strcmp(name, "property") || !strcmp(name, "prop"));
+    if (at == end || *at != '{') {
+      continue;
+    }
+    const char *begin = at + 1, *close = doc_close(begin, end);
+    if (close == end) {
+      break;
+    }
+    at = doc_space(close + 1, end);
+    if (location && !strcmp(name, "satisfies")) {
+      *location = tag + 1 - s->text;
+      target = doc_type(s->arena, begin, close);
+    } else if (define || field) {
+      int optional = field && at < end && *at == '[';
+      if (optional) {
+        at++;
+      }
+      const char *last = doc_name(at, end);
+      if (last == at) {
+        continue;
+      }
+      Node *item = source_node(s, N_PROPERTY, at - s->text);
+      if (optional || (field && close > begin && close[-1] == '=')) {
+        item->flags |= F_OPTIONAL;
+      }
+      item->text = source_text(s->arena, at, last - at);
+      item->annotation = doc_type(s->arena, begin, close);
+      if (define) {
+        item->next = p->doc_types;
+        p->doc_types = item;
+        alias = item;
+      } else {
+        Node *type = alias->annotation;
+        if (type && type->kind == N_TYPE_NAME && !type->items &&
+            (!strcmp(type->text, "Object") || !strcmp(type->text, "object"))) {
+          type->kind = N_TYPE_OBJECT;
+        }
+        if (type && type->kind == N_TYPE_OBJECT) {
+          item->next = type->items;
+          type->items = item;
+        }
+      }
+    }
+  }
+  return target;
+}
+
+/* The lexer remembers the final comment for declaration tags. Earlier
+ * typedef blocks in the same leading trivia are declarations too. */
+static void doc_definitions(Parser *p) {
+  Lexer *l = &p->lex;
+  const char *at = l->source->text + l->previous_end;
+  const char *end = l->source->text + l->token.start;
+  while (at < end && (at = memchr(at, '/', end - at)) && at + 1 < end) {
+    if (at[1] == '/') {
+      while (at < end && *at != '\n' && *at != '\r') {
+        at++;
+      }
+    } else if (at[1] == '*') {
+      const char *close = strstr(at + 2, "*/");
+      if (!close || close >= end) {
+        break;
+      }
+      if (at + 2 < close && at[2] == '*') {
+        doc_tags(p, at + 3, close, NULL);
+      }
+      at = close + 2;
+    } else {
+      at++;
+    }
+  }
+}
+
+static Node *doc_resolve(Parser *p, Node *type) {
+  for (unsigned depth = 0; type && type->kind == N_TYPE_NAME && !type->items; depth++) {
+    if (depth == 64) {
+      return NULL;
+    }
+    Node *alias = p->doc_types;
+    while (alias && strcmp(alias->text, type->text)) {
+      alias = alias->next;
+    }
+    if (!alias) {
+      break;
+    }
+    type = alias->annotation;
+  }
+  return type;
+}
+
+/* Reject a key only when every union arm is a known, different literal. */
+static int doc_excludes(Parser *p, Node *keys, const char *key, unsigned *budget) {
+  if (!*budget || !(keys = doc_resolve(p, keys))) {
+    return 0;
+  }
+  --*budget;
+  if (keys->kind == N_TYPE_UNION) {
+    return doc_excludes(p, keys->a, key, budget) &&
+           doc_excludes(p, keys->b, key, budget);
+  }
+  return keys->kind == N_TYPE_LITERAL &&
+         (keys->flags == TOK_STRING || keys->flags == TOK_NUMBER) &&
+         strcmp(keys->text, key);
+}
+
+static void doc_object(Parser *p, Node *value, Node *type, size_t location,
+                       unsigned depth, int optional) {
+  if (!value || value->kind != N_OBJECT || depth == 64 ||
+      !(type = doc_resolve(p, type))) {
+    return;
+  }
+  Node *keys = NULL;
+  if (type->kind == N_TYPE_NAME && type->items) {
+    if (!strcmp(type->text, "Partial") || !strcmp(type->text, "Readonly") ||
+        !strcmp(type->text, "Required")) {
+      if (!optional && strcmp(type->text, "Readonly")) {
+        optional = !strcmp(type->text, "Partial") ? 1 : -1;
+      }
+      doc_object(p, value, type->items, location, depth + 1, optional);
+      return;
+    }
+    if (!strcmp(type->text, "Record") && type->items->next) {
+      keys = type->items;
+    }
+  }
+  if (!keys && (type->kind != N_TYPE_OBJECT || !type->items)) {
+    return;
+  }
+  int complete = !keys && optional != 1;
+  for (Node *prop = value->items; prop; prop = prop->next) {
+    if (prop->flags & F_SPREAD || (prop->b && prop->b->kind != N_STRING)) {
+      complete = 0;
+      continue;
+    }
+    Node *member = type->items;
+    if (keys) {
+      unsigned budget = 256;
+      if (!doc_excludes(p, keys, prop->text, &budget)) {
+        doc_object(p, prop->a, keys->next, prop->name_start, depth + 1, 0);
+        continue;
+      }
+    } else {
+      while (member && strcmp(member->text, prop->text)) {
+        if (!strcmp(member->text, "[]") || member->flags & F_MAPPED) {
+          return;
+        }
+        member = member->next;
+      }
+      if (member) {
+        doc_object(p, prop->a, member->annotation, prop->name_start, depth + 1, 0);
+        continue;
+      }
+    }
+    source_diagnostic(value->source, prop->name_start,
+                      "TS2353: Unknown property '%s' in object literal.", prop->text);
+    return;
+  }
+  /* A spread or dynamic key could supply any absent member. */
+  if (!complete) {
+    return;
+  }
+  int missing = 0;
+  const char *name = NULL;
+  for (Node *field = type->items; field; field = field->next) {
+    if ((field->flags & F_MAPPED) || !strcmp(field->text, "[]") ||
+        (!optional && (field->flags & F_OPTIONAL))) {
+      continue;
+    }
+    Node *prop = value->items;
+    while (prop && strcmp(prop->text, field->text)) {
+      prop = prop->next;
+    }
+    if (!prop) {
+      missing++;
+      name = field->text;
+    }
+  }
+  if (missing == 1) {
+    source_diagnostic(value->source, location,
+                      "TS2741: Property '%s' is missing in object literal.", name);
+  } else if (missing > 1) {
+    source_diagnostic(value->source, location,
+                      "TS%d: Object literal is missing %d required properties.",
+                      missing > 5 ? 2740 : 2739, missing);
+  }
+}
+
+static void doc_satisfies(Parser *p, Node *value, size_t offset) {
+  if (offset && value && value->kind == N_OBJECT) {
+    const char *start = value->source->text + offset;
+    const char *end = strstr(start, "*/");
+    if (end) {
+      size_t location = 0;
+      Node *target = doc_tags(p, start, end, &location);
+      doc_object(p, value, target, location, 0, 0);
+    }
+  }
+}

@@ -2083,9 +2083,11 @@ static Node *primary(Parser *p) {
       }
       return arrow(p, 0, 0);
     }
+    size_t doc = l->js_mode == JS_CHECKED ? l->jsdoc : 0;
     lex_next(l);
     size_t inner = l->token.start;
     n = parse_expression(p, 1);
+    doc_satisfies(p, n, doc);
     if (n->kind == N_BINARY && n->a->kind == N_FUNCTION && (n->a->flags & F_ARROW) &&
         n->a->a->kind == N_BLOCK && n->a->start == inner &&
         parse_precedence(n->text) > 2 && p->syntax_error && token_is(l, ")")) {
@@ -4589,12 +4591,18 @@ Node *parse_statement(Parser *p) {
   CoverInitializer *outer = p->cover_initializers;
   size_t start = p->lex.token.start;
   size_t doc = p->lex.jsdoc;
+  if (doc && p->lex.js_mode == JS_CHECKED && p->statement_depth == 1) {
+    doc_definitions(p);
+  }
   Node *result = parse_statement_body(p);
   if (p->lex.js_mode == JS_CHECKED && result) {
     if (result->kind == N_FUNCTION) {
       jsdoc_declaration(result, doc, 0);
     } else if (result->kind == N_VARIABLES) {
       for (Node *binding = result->items; binding; binding = binding->next) {
+        if (binding == result->items) {
+          doc_satisfies(p, binding->b, doc);
+        }
         jsdoc_declaration(binding->b, binding == result->items ? doc : 0, 0);
       }
     }
