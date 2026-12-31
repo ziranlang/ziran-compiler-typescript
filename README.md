@@ -1,8 +1,8 @@
 # TypeScript and JavaScript frontend source package
 
 The TypeScript and JavaScript host frontend builds independently into
-`libziran-typescript.a`. It contains the lexer, parser, type syntax, JSX and
-library declarations. It exports the shared lexer, expression parser and
+`libziran-typescript.a`. It uses the shared tree lexer and contains the parser,
+type syntax, JSX and library declarations. It exports the expression parser and
 `source_parse`, which the [Java](../java/) and [Python](../python/) packages
 require. It requires no other frontend. JSX entity decoding imports
 `html_terminated_reference` from `modules/text/html`. The package receipt checks

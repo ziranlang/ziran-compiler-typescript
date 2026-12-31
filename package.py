@@ -12,12 +12,11 @@ CORE_CONTRACT = 2
 MAKE_PREFIX = "TYPESCRIPT_FRONTEND"
 ARCHIVE = "libziran-typescript.a"
 UNITS = (
-    "lexer.c", "parser.c", "type_syntax.c", "jsx.c", "library.c",
+    "parser.c", "type_syntax.c", "jsx.c", "library.c",
 )
 GUEST_SOURCES = ()
 EXPORTS = (
-    "compiler_parse_type", "frontend_library_type", "lex_identifier_part",
-    "lex_next", "parse_assertion_type",
+    "compiler_parse_type", "frontend_library_type", "parse_assertion_type",
     "parse_binding_name", "parse_binding_type",
     "parse_check_accessor", "parse_check_literal", "parse_class_factory",
     "parse_class_receiver", "parse_constructor_parameters",
@@ -28,12 +27,11 @@ EXPORTS = (
     "parse_pattern_signature", "parse_property_name",
     "parse_reserved", "parse_resolution_mode", "parse_script_literal",
     "parse_semicolon", "parse_statement", "parse_strict_identifier", "parse_type",
-    "parse_type_parameters", "signature_parameters", "source_braced_escape",
+    "parse_type_parameters", "signature_parameters",
     "source_parse", "source_parse_unit", "source_reexports",
-    "source_template", "source_unescape", "token_expect", "token_is", "token_take",
     "typescript_predefined_type",
 )
-# Java and Python require the exported lexer, expression and source parsers.
+# Java and Python require the exported expression and source parsers.
 REQUIRES = ()
 # JSX entity decoding uses the shared HTML module, outside frontend link order.
 MODULE_IMPORTS = {"modules/text/html/document.h": ("html_terminated_reference",)}

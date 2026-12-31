@@ -1,11 +1,11 @@
-# This package exports the TypeScript and JavaScript host frontend, including the shared lexer and expression parser.
+# This package exports the TypeScript and JavaScript host frontend, including the expression parser.
 TYPESCRIPT_FRONTEND_ROOT ?= src/compiler/frontends/typescript
 TYPESCRIPT_FRONTEND_SDK ?= .
 TYPESCRIPT_FRONTEND_BUILD ?= $(BUILD_DIR)
 TYPESCRIPT_FRONTEND_CACHE ?= $(PROJECT_CACHE)
 TYPESCRIPT_FRONTEND_CC ?= $(CC)
 TYPESCRIPT_FRONTEND_FLAGS ?= -std=gnu11 -O2 -Wall -Wextra -DZIRAN_NATIVE
-TYPESCRIPT_FRONTEND_UNITS := lexer parser type_syntax jsx library
+TYPESCRIPT_FRONTEND_UNITS := parser type_syntax jsx library
 TYPESCRIPT_FRONTEND_SOURCES := $(TYPESCRIPT_FRONTEND_UNITS:%=$(TYPESCRIPT_FRONTEND_ROOT)/%.c)
 TYPESCRIPT_FRONTEND_ARCHIVE := $(TYPESCRIPT_FRONTEND_BUILD)/libziran-typescript.a
 TYPESCRIPT_FRONTEND_DEPENDENCIES := $(TYPESCRIPT_FRONTEND_CACHE)/typescript-headers.d
