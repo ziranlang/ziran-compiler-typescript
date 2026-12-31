@@ -343,6 +343,40 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   }
 }
 
+/* Record names separately from the executable AST. The module scope is
+ * complete only after binding, and the type parser used a temporary source. */
+static void doc_references(Source *source, Node *type, size_t offset, unsigned depth) {
+  if (!type || depth >= 64 || type->kind == N_TYPE_QUERY ||
+      type->kind == N_TYPE_LITERAL || type->type_parameters) {
+    return;
+  }
+  if (type->kind == N_TYPE_NAME && type->text &&
+      !typescript_predefined_type(type->text) && type->text[0] != '[' &&
+      !(type->flags & F_TYPE_ONLY)) {
+    Node *ref = source_node(source, N_TYPE_NAME, offset + type->start);
+    ref->text = type->text;
+    ref->items = type->items;
+    ref->next = source->jsdoc_references;
+    source->jsdoc_references = ref;
+  }
+  if (type->kind == N_TYPE_FUNCTION || type->kind == N_TYPE_ARRAY ||
+      type->kind == N_TYPE_TUPLE_ITEM || type->kind == N_TYPE_INTERSECTION ||
+      type->kind == N_TYPE_UNION) {
+    doc_references(source, type->a, offset, depth + 1);
+    doc_references(source, type->b, offset, depth + 1);
+  }
+  if (type->kind == N_TYPE_OBJECT || type->kind == N_TYPE_FUNCTION ||
+      type->kind == N_TYPE_TUPLE || type->kind == N_TYPE_NAME) {
+    for (Node *item = type->items; item; item = item->next) {
+      if (item->flags & F_MAPPED) {
+        continue;
+      }
+      doc_references(source, item->annotation ? item->annotation : item, offset,
+                     depth + 1);
+    }
+  }
+}
+
 /* Parse only the delimited type, with the TypeScript grammar. JSDoc also
  * permits syntax outside that grammar. Never let a speculative parse consume
  * program tokens or publish diagnostics against the temporary source. */
@@ -389,6 +423,7 @@ static Node *doc_type(Source *origin, const char *begin, const char *end) {
   if (arena->diagnostic_count != count) {
     source_discard_diagnostics(arena, count);
   }
+  doc_references(origin, type, begin - origin->text, 0);
   /* Qualify the type parser's synthetic bindings against the original file.
    * A typeof query binds the namespace and selects the member afterwards. */
   for (Node *request = type ? parser.synthetic_imports : NULL; request;) {
@@ -517,7 +552,9 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
                       DocAnnotation *doc) {
   Source *s = p->lex.source;
   Node *alias = NULL, *target = NULL, *params = NULL, *tail = NULL;
-  int nested = 0, explicit_type = 0, in_typedef = 0;
+  int nested = 0, explicit_type = 0, in_typedef = 0, callback = 0;
+  Node *prior = s->jsdoc_references;
+  Node *decl_params = NULL;
   const char *at = start;
   while (at < end && (at = memchr(at, '@', end - at))) {
     const char *tag = at++;
@@ -535,6 +572,10 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     }
     if (doc && !strcmp(name, "callback")) {
       break;
+    }
+    if (doc && !strcmp(name, "template")) {
+      at = doc_template(s, at, end, &params, &tail);
+      continue;
     }
     if (!doc && !strcmp(name, "template")) {
       if (nested) {
@@ -577,11 +618,18 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       alias = NULL;
       explicit_type = 0;
       nested = !define;
+      callback = !strcmp(name, "callback");
+      if (callback && doc_name(at, end) > at) {
+        doc_define_alias(p, at, doc_name(at, end), NULL, params);
+        decl_params = params;
+        params = tail = NULL;
+      }
     }
     int field = alias && (!strcmp(name, "property") || !strcmp(name, "prop"));
     if (at == end || *at != '{') {
       if (define && at < end && doc_name(at, end) > at) {
         const char *last = doc_name(at, end);
+        decl_params = params;
         alias = doc_define_alias(p, at, last, NULL, params);
         params = tail = NULL;
         nested = 1;
@@ -600,7 +648,10 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       break;
     }
     at = doc_space(close + 1, end);
-    if (alias && !strcmp(name, "type")) {
+    if (callback && (!strcmp(name, "param") || !strcmp(name, "returns") ||
+                     !strcmp(name, "return"))) {
+      doc_type(s, begin, close);
+    } else if (alias && !strcmp(name, "type")) {
       if (explicit_type) {
         source_diagnostic(
             s, close + 1 - s->text,
@@ -685,6 +736,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
             *doc_space(begin, close) == '{') {
           doc_missing_member_type(s, begin, close);
         }
+        decl_params = params;
         alias = doc_define_alias(p, at, last, type, params);
         params = tail = NULL;
         nested = type && type->kind == N_TYPE_NAME &&
@@ -711,6 +763,10 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
         }
       }
     }
+  }
+  for (Node *ref = s->jsdoc_references; ref && ref != prior; ref = ref->next) {
+    ref->a = p->doc_types;
+    ref->type_parameters = decl_params ? decl_params : params;
   }
   return target;
 }
@@ -1112,7 +1168,15 @@ static void doc_annotation(Parser *p, Node *value, size_t offset, size_t locatio
     return;
   }
   DocAnnotation doc = {0};
+  Node *prior = s->jsdoc_references;
   Node *target = doc_tags(p, start, end, &doc);
+  if (context == DOC_FUNCTION && doc.type && doc.type->kind == N_TYPE_NAME) {
+    for (Node *ref = s->jsdoc_references; ref && ref != prior; ref = ref->next) {
+      if (ref->start == doc.type_at) {
+        ref->b = value;
+      }
+    }
+  }
   if (binding) {
     binding->type = doc.type                                    ? doc.type
                     : target && target->kind == N_TYPE_FUNCTION ? target
