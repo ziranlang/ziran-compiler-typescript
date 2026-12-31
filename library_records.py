@@ -61,3 +61,10 @@ for package, entry, units in [('text', 'utf8', ('utf8', 'text')),
         {package + '-' + name: path for name, path in paths.items()},
         (modules / package / 'zx-package.json',) +
         ((modules / 'bytes/hex.ts',) if package == 'bytes' else ()))
+
+# Only primary package records are defaults. Additional layouts depend on
+# earlier imports and the console variant depends on whether JSON is linked.
+DEFAULT_PREFIXES = {
+    'javascript': ('javascript', ''), 'regexp': ('javascript', ''), 'intl': ('javascript', ''),
+    'schedule': ('process', 'process-'), 'text': ('text', 'text-'), 'bytes': ('bytes', 'bytes-'),
+}
