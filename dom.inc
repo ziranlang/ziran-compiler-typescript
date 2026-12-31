@@ -2287,6 +2287,87 @@
     "redirect(url: string | URL, options?: NavigationNavigateOptions): void;"
     "}"
 },
+{"__lib.ByteLengthQueuingStrategy", 0,
+    "{"
+    "prototype: ByteLengthQueuingStrategy;"
+    "new(init: QueuingStrategyInit): ByteLengthQueuingStrategy;"
+    "}"
+},
+{"__lib.CountQueuingStrategy", 0,
+    "{"
+    "prototype: CountQueuingStrategy;"
+    "new(init: QueuingStrategyInit): CountQueuingStrategy;"
+    "}"
+},
+{"__lib.ReadableByteStreamController", 0,
+    "{"
+    "prototype: ReadableByteStreamController;"
+    "new(): ReadableByteStreamController;"
+    "}"
+},
+{"__lib.ReadableStream", 0,
+    "{"
+    "prototype: ReadableStream;"
+    "new(underlyingSource: UnderlyingByteSource, strategy?: { highWaterMark?: number }): ReadableStream<Uint8Array<ArrayBuffer>>;"
+    "new<R = any>(underlyingSource: UnderlyingDefaultSource<R>, strategy?: QueuingStrategy<R>): ReadableStream<R>;"
+    "new<R = any>(underlyingSource?: UnderlyingSource<R>, strategy?: QueuingStrategy<R>): ReadableStream<R>;"
+    "}"
+},
+{"__lib.ReadableStreamBYOBReader", 0,
+    "{"
+    "prototype: ReadableStreamBYOBReader;"
+    "new(stream: ReadableStream<Uint8Array<ArrayBuffer>>): ReadableStreamBYOBReader;"
+    "}"
+},
+{"__lib.ReadableStreamBYOBRequest", 0,
+    "{"
+    "prototype: ReadableStreamBYOBRequest;"
+    "new(): ReadableStreamBYOBRequest;"
+    "}"
+},
+{"__lib.ReadableStreamDefaultController", 0,
+    "{"
+    "prototype: ReadableStreamDefaultController;"
+    "new(): ReadableStreamDefaultController;"
+    "}"
+},
+{"__lib.ReadableStreamDefaultReader", 0,
+    "{"
+    "prototype: ReadableStreamDefaultReader;"
+    "new<R = any>(stream: ReadableStream<R>): ReadableStreamDefaultReader<R>;"
+    "}"
+},
+{"__lib.TransformStream", 0,
+    "{"
+    "prototype: TransformStream;"
+    "new<I = any, O = any>(transformer?: Transformer<I, O>, writableStrategy?: QueuingStrategy<I>, readableStrategy?: QueuingStrategy<O>): TransformStream<I, O>;"
+    "}"
+},
+{"__lib.TransformStreamDefaultController", 0,
+    "{"
+    "prototype: TransformStreamDefaultController;"
+    "new(): TransformStreamDefaultController;"
+    "}"
+},
+{"__lib.WritableStream", 0,
+    "{"
+    "prototype: WritableStream;"
+    "new<W = any>(underlyingSink?: UnderlyingSink<W>, strategy?: QueuingStrategy<W>): WritableStream<W>;"
+    "}"
+},
+{"__lib.WritableStreamDefaultController", 0,
+    "{"
+    "prototype: WritableStreamDefaultController;"
+    "new(): WritableStreamDefaultController;"
+    "}"
+},
+{"__lib.WritableStreamDefaultWriter", 0,
+    "{"
+    "prototype: WritableStreamDefaultWriter;"
+    "new<W = any>(stream: WritableStream<W>): WritableStreamDefaultWriter<W>;"
+    "}"
+},
+{"ReadableStreamAsyncIterator", LIBRARY_ALIAS, "<T>AsyncIteratorObject<T, undefined, unknown>"},
 {"Body", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>;}"},
 {"ImportMeta", LIBRARY_ALIAS, "{url: string; resolve(specifier: string): string;}"},
 {"FileSystem", LIBRARY_ALIAS, "{readonly name: string; readonly root: FileSystemDirectoryEntry;}"},
@@ -2296,15 +2377,43 @@
 {"FileSystemDirectoryReader", LIBRARY_ALIAS, "{readEntries(successCallback: FileSystemEntriesCallback, errorCallback?: ErrorCallback): void;}"},
 {"Headers", LIBRARY_ALIAS, "{append(name: string, value: string): void; delete(name: string): void; get(name: string): string | null; getSetCookie(): string[]; has(name: string): boolean; set(name: string, value: string): void; forEach(callbackfn: (value: string, key: string, parent: Headers) => void, thisArg?: any): void;}"},
 {"Response", LIBRARY_ALIAS, "{readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null; readonly bodyUsed: boolean; arrayBuffer(): Promise<ArrayBuffer>; blob(): Promise<Blob>; bytes(): Promise<Uint8Array<ArrayBuffer>>; formData(): Promise<FormData>; json(): Promise<any>; text(): Promise<string>; readonly headers: Headers; readonly ok: boolean; readonly redirected: boolean; readonly status: number; readonly statusText: string; readonly type: ResponseType; readonly url: string; clone(): Response;}"},
-{"ReadableStream", LIBRARY_ALIAS, "<R = any>{readonly locked: boolean; cancel(reason?: any): Promise<void>; getReader(options: { mode: \"byob\" }): ReadableStreamBYOBReader; getReader(): ReadableStreamDefaultReader<R>; getReader(options?: ReadableStreamGetReaderOptions): ReadableStreamReader<R>; pipeThrough<T>(transform: ReadableWritablePair<T, R>, options?: StreamPipeOptions): ReadableStream<T>; pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void>; tee(): [ReadableStream<R>, ReadableStream<R>];}"},
+{"ReadableStream", LIBRARY_ALIAS, "<R = any>{readonly locked: boolean; cancel(reason?: any): Promise<void>; getReader(options: { mode: \"byob\" }): ReadableStreamBYOBReader; getReader(): ReadableStreamDefaultReader<R>; getReader(options?: ReadableStreamGetReaderOptions): ReadableStreamReader<R>; pipeThrough<T>(transform: ReadableWritablePair<T, R>, options?: StreamPipeOptions): ReadableStream<T>; pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void>; tee(): [ReadableStream<R>, ReadableStream<R>]; \"[Symbol.asyncIterator]\"(options?: ReadableStreamIteratorOptions): ReadableStreamAsyncIterator<R>; values(options?: ReadableStreamIteratorOptions): ReadableStreamAsyncIterator<R>;}"},
 {"ReadableStreamDefaultReader", LIBRARY_ALIAS, "<R = any>{readonly closed: Promise<void>; cancel(reason?: any): Promise<void>; read(): Promise<ReadableStreamReadResult<R>>; releaseLock(): void;}"},
 {"ReadableStreamBYOBReader", LIBRARY_ALIAS, "{readonly closed: Promise<void>; cancel(reason?: any): Promise<void>; read<T extends Exclude<BufferSource, ArrayBuffer>>(view: T, options?: ReadableStreamBYOBReaderReadOptions): Promise<ReadableStreamReadResult<T>>; releaseLock(): void;}"},
+{"ReadableStreamDefaultController", LIBRARY_ALIAS, "<R = any>{readonly desiredSize: number | null; close(): void; enqueue(chunk: R): void; error(e?: any): void;}"},
+{"ReadableByteStreamController", LIBRARY_ALIAS, "{readonly byobRequest: ReadableStreamBYOBRequest | null; readonly desiredSize: number | null; close(): void; enqueue(chunk: ArrayBufferView<ArrayBuffer>): void; error(e?: any): void;}"},
+{"ReadableStreamBYOBRequest", LIBRARY_ALIAS, "{readonly view: ArrayBufferView<ArrayBuffer> | null; respond(bytesWritten: number): void; respondWithNewView(view: ArrayBufferView<ArrayBuffer>): void;}"},
+{"WritableStream", LIBRARY_ALIAS, "<W = any>{readonly locked: boolean; abort(reason?: any): Promise<void>; close(): Promise<void>; getWriter(): WritableStreamDefaultWriter<W>;}"},
+{"WritableStreamDefaultWriter", LIBRARY_ALIAS, "<W = any>{readonly closed: Promise<void>; readonly desiredSize: number | null; readonly ready: Promise<void>; abort(reason?: any): Promise<void>; close(): Promise<void>; releaseLock(): void; write(chunk?: W): Promise<void>;}"},
+{"WritableStreamDefaultController", LIBRARY_ALIAS, "{readonly signal: AbortSignal; error(e?: any): void;}"},
+{"TransformStream", LIBRARY_ALIAS, "<I = any, O = any>{readonly readable: ReadableStream<O>; readonly writable: WritableStream<I>;}"},
+{"TransformStreamDefaultController", LIBRARY_ALIAS, "<O = any>{readonly desiredSize: number | null; enqueue(chunk?: O): void; error(reason?: any): void; terminate(): void;}"},
+{"ByteLengthQueuingStrategy", LIBRARY_ALIAS, "{readonly highWaterMark: number; readonly size: QueuingStrategySize<ArrayBufferView>;}"},
+{"CountQueuingStrategy", LIBRARY_ALIAS, "{readonly highWaterMark: number; readonly size: QueuingStrategySize;}"},
+{"ReadableStreamGenericReader", LIBRARY_ALIAS, "{readonly closed: Promise<void>; cancel(reason?: any): Promise<void>;}"},
 {"ReadableStreamReadDoneResult", LIBRARY_ALIAS, "<T>{done: true; value: T | undefined;}"},
 {"ReadableStreamReadValueResult", LIBRARY_ALIAS, "<T>{done: false; value: T;}"},
 {"ReadableWritablePair", LIBRARY_ALIAS, "<R = any, W = any>{readable: ReadableStream<R>; writable: WritableStream<W>;}"},
-{"WritableStream", LIBRARY_ALIAS, "<W = any>{readonly locked: boolean; abort(reason?: any): Promise<void>; close(): Promise<void>; getWriter(): WritableStreamDefaultWriter<W>;}"},
-{"WritableStreamDefaultWriter", LIBRARY_ALIAS, "<W = any>{readonly closed: Promise<void>; readonly desiredSize: number | null; readonly ready: Promise<void>; abort(reason?: any): Promise<void>; close(): Promise<void>; releaseLock(): void; write(chunk?: W): Promise<void>;}"},
+{"GenericTransformStream", LIBRARY_ALIAS, "{readonly readable: ReadableStream; readonly writable: WritableStream;}"},
+{"QueuingStrategy", LIBRARY_ALIAS, "<T = any>{highWaterMark?: number; size?: QueuingStrategySize<T>;}"},
+{"QueuingStrategySize", LIBRARY_ALIAS, "<T = any>{(chunk: T): number;}"},
+{"UnderlyingByteSource", LIBRARY_ALIAS, "{autoAllocateChunkSize?: number; cancel?: UnderlyingSourceCancelCallback; pull?: (controller: ReadableByteStreamController) => void | PromiseLike<void>; start?: (controller: ReadableByteStreamController) => any; type: \"bytes\";}"},
+{"UnderlyingDefaultSource", LIBRARY_ALIAS, "<R = any>{cancel?: UnderlyingSourceCancelCallback; pull?: (controller: ReadableStreamDefaultController<R>) => void | PromiseLike<void>; start?: (controller: ReadableStreamDefaultController<R>) => any; type?: undefined;}"},
+{"UnderlyingSource", LIBRARY_ALIAS, "<R = any>{autoAllocateChunkSize?: number; cancel?: UnderlyingSourceCancelCallback; pull?: UnderlyingSourcePullCallback<R>; start?: UnderlyingSourceStartCallback<R>; type?: ReadableStreamType;}"},
+{"UnderlyingSink", LIBRARY_ALIAS, "<W = any>{abort?: UnderlyingSinkAbortCallback; close?: UnderlyingSinkCloseCallback; start?: UnderlyingSinkStartCallback; type?: undefined; write?: UnderlyingSinkWriteCallback<W>;}"},
+{"Transformer", LIBRARY_ALIAS, "<I = any, O = any>{flush?: TransformerFlushCallback<O>; readableType?: undefined; start?: TransformerStartCallback<O>; transform?: TransformerTransformCallback<I, O>; writableType?: undefined;}"},
+{"UnderlyingSinkAbortCallback", LIBRARY_ALIAS, "{(reason?: any): void | PromiseLike<void>;}"},
+{"UnderlyingSinkCloseCallback", LIBRARY_ALIAS, "{(): void | PromiseLike<void>;}"},
+{"UnderlyingSinkStartCallback", LIBRARY_ALIAS, "{(controller: WritableStreamDefaultController): any;}"},
+{"UnderlyingSinkWriteCallback", LIBRARY_ALIAS, "<W>{(chunk: W, controller: WritableStreamDefaultController): void | PromiseLike<void>;}"},
+{"UnderlyingSourceCancelCallback", LIBRARY_ALIAS, "{(reason?: any): void | PromiseLike<void>;}"},
+{"UnderlyingSourcePullCallback", LIBRARY_ALIAS, "<R>{(controller: ReadableStreamController<R>): void | PromiseLike<void>;}"},
+{"UnderlyingSourceStartCallback", LIBRARY_ALIAS, "<R>{(controller: ReadableStreamController<R>): any;}"},
+{"TransformerFlushCallback", LIBRARY_ALIAS, "<O>{(controller: TransformStreamDefaultController<O>): void | PromiseLike<void>;}"},
+{"TransformerStartCallback", LIBRARY_ALIAS, "<O>{(controller: TransformStreamDefaultController<O>): any;}"},
+{"TransformerTransformCallback", LIBRARY_ALIAS, "<I, O>{(chunk: I, controller: TransformStreamDefaultController<O>): void | PromiseLike<void>;}"},
 {"StreamPipeOptions", LIBRARY_ALIAS, "{preventAbort?: boolean; preventCancel?: boolean; preventClose?: boolean; signal?: AbortSignal;}"},
+{"ReadableStreamController", LIBRARY_ALIAS, "<T>ReadableStreamDefaultController<T> | ReadableByteStreamController"},
 {"ReadableStreamReadResult", LIBRARY_ALIAS, "<T>ReadableStreamReadValueResult<T> | ReadableStreamReadDoneResult<T>"},
 {"ReadableStreamReader", LIBRARY_ALIAS, "<T>ReadableStreamDefaultReader<T> | ReadableStreamBYOBReader"},
 {"StyleSheetList", 0,
@@ -9920,6 +10029,7 @@
 {"RTCSignalingState", 0, "\"closed\" | \"have-local-offer\" | \"have-local-pranswer\" | \"have-remote-offer\" | \"have-remote-pranswer\" | \"stable\""},
 {"RTCStatsIceCandidatePairState", 0, "\"failed\" | \"frozen\" | \"in-progress\" | \"succeeded\" | \"waiting\""},
 {"RTCStatsType", 0, "\"candidate-pair\" | \"certificate\" | \"codec\" | \"data-channel\" | \"inbound-rtp\" | \"local-candidate\" | \"media-playout\" | \"media-source\" | \"outbound-rtp\" | \"peer-connection\" | \"remote-candidate\" | \"remote-inbound-rtp\" | \"remote-outbound-rtp\" | \"transport\""},
+{"ReadableStreamType", 0, "\"bytes\""},
 {"ReadyState", 0, "\"closed\" | \"open\" | \"ended\""},
 {"RecordingState", 0, "\"inactive\" | \"paused\" | \"recording\""},
 {"RedEyeReduction", 0, "\"always\" | \"never\" | \"controllable\""},
