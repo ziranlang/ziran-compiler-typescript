@@ -2,11 +2,17 @@
 
 The TypeScript and JavaScript host frontend builds independently into
 `libziran-typescript.a`. It uses the shared tree lexer and contains the parser,
-type syntax, JSX and library declarations. It exports the expression parser and
+type syntax and JSX. It exports the expression parser and
 `source_parse`, which the [Java](../java/) and [Python](../python/) packages
 require. It requires no other frontend. JSX entity decoding imports
 `html_terminated_reference` from `modules/text/html`. The package receipt checks
 this symbol and its declaring header. The tree checker resolves JSX renderers.
+
+The shared tree checker reads compiled standard and DOM declarations. After
+changing `library.inc`, `dom.inc`, the grammar or the declaration node layout,
+run `python3 -B frontends/typescript/generate_library.py` from the compiler
+checkout on Linux. Commit the resulting `semantics/types/library_nodes.inc`
+with the compiler. Pass `--check` to verify that regeneration is byte-identical.
 
 Use this compiler checkout and its pinned SDK dependencies, with Git, Python
 3.12+, Make, a GNU11 C compiler, `ar` and `nm` available:
