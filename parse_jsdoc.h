@@ -52,6 +52,78 @@ static int doc_unspecified_signature(const char *first, const char *end) {
          (after == end || *after == '(');
 }
 
+/* The TypeScript grammar accepts conditional types, whereas the JSDoc
+ * postfix nullable marker can only end a type (before an optional '='). */
+static const char *doc_type_error(const char *begin, const char *end) {
+  const char *first = doc_space(begin, end);
+  if (end - first >= 3 && !memcmp(first, "...", 3)) {
+    first = doc_space(first + 3, end);
+  }
+  while (first < end && (*first == '!' || *first == '?')) {
+    first = doc_space(first + 1, end);
+  }
+  if (first == end) {
+    return end;
+  }
+  const char *name_end = doc_name(first, end);
+  const char *after = doc_space(name_end, end);
+  if (after < end && *after == '(' && doc_unspecified_signature(first, end)) {
+    return after;
+  }
+  if (name_end > first && after < end && *after == '?') {
+    const char *next = doc_space(after + 1, end);
+    if (next < end && *next != '=') {
+      return after;
+    }
+  }
+  return NULL;
+}
+
+/* Parameter names may precede the type and may be enclosed in backticks. */
+static const char *doc_param_name(const char *at, const char *end) {
+  if (at < end && *at == '[') {
+    at = doc_space(at + 1, end);
+  }
+  return at + (at < end && *at == '`');
+}
+
+static const char *doc_param_type(const char *at, const char *end) {
+  const char *last = doc_name(doc_param_name(at, end), end);
+  if (last < end && *last == '`') {
+    last++;
+  }
+  if (last < end && *last == ']') {
+    last++;
+  }
+  return doc_space(last, end);
+}
+
+static int doc_array_parameter(const char *begin, const char *end) {
+  const char *first = doc_space(begin, end);
+  while (end > first && isspace((unsigned char)end[-1])) {
+    end--;
+  }
+  return (end - first >= 3 && !memcmp(first, "...", 3)) ||
+         (end - first >= 2 && !memcmp(end - 2, "[]", 2)) ||
+         (end - first >= 6 && !memcmp(first, "Array<", 6));
+}
+
+static int doc_reads_arguments(Node *n, unsigned depth) {
+  if (!n || depth > 128 || n->kind == N_FUNCTION) {
+    return 0;
+  }
+  if (n->kind == N_NAME) {
+    return !strcmp(n->text, "arguments");
+  }
+  for (Node *item = n->items; item; item = item->next) {
+    if (doc_reads_arguments(item, depth + 1)) {
+      return 1;
+    }
+  }
+  return doc_reads_arguments(n->a, depth + 1) || doc_reads_arguments(n->b, depth + 1) ||
+         doc_reads_arguments(n->c, depth + 1);
+}
+
 static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   if (!fn) {
     return;
@@ -71,6 +143,8 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
   }
   int receiver = method || (fn->flags & F_ARROW);
   int contextual = 0;
+  Node *optional = NULL;
+  int arguments = -1;
   const char *at = s->text + offset, *end = offset ? strstr(at, "*/") : NULL;
   while (end && at < end) {
     const char *tag = memchr(at, '@', end - at);
@@ -91,9 +165,12 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
         !strcmp(name, "param") || !strcmp(name, "arg") || !strcmp(name, "argument");
     /* The type may follow the parameter name instead. */
     const char *key = NULL;
+    if (!strcmp(name, "this") && (at == end || *at == '@')) {
+      source_diagnostic(s, after - s->text, "TS1110: Type expected.");
+    }
     if (param && at < end && *at != '{') {
       key = at;
-      at = doc_space(doc_name(at, end), end);
+      at = doc_param_type(at, end);
     }
     if (at == end || *at != '{') {
       continue;
@@ -105,6 +182,15 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
     at = doc_space(close + 1, end);
     if (doc_space(begin, close) == close) {
       continue;
+    }
+    if (param || !strcmp(name, "returns") || !strcmp(name, "return") ||
+        !strcmp(name, "this")) {
+      const char *error = doc_type_error(begin, close);
+      if (error) {
+        source_diagnostic(s, error - s->text,
+                          error == close ? "TS1110: Type expected."
+                                         : "TS1005: '}' expected.");
+      }
     }
     if (!strcmp(name, "type") || !strcmp(name, "satisfies")) {
       /* A primitive annotation cannot supply parameter types. */
@@ -120,20 +206,77 @@ static void jsdoc_declaration(Node *fn, size_t offset, int method) {
     } else if (!strcmp(name, "this")) {
       receiver = 1;
     } else if (param) {
-      if (!key) {
-        key = at + (at < end && *at == '[');
-      }
+      const char *raw = key ? key : at;
+      key = doc_param_name(raw, end);
       const char *last = doc_name(key, end);
-      if (key == last || (last < end && *last == '.')) {
+      if (key == last || (last < end && (*last == '.' || *last == '['))) {
         continue;
       }
-      for (Node *p = fn->items; p; p = p->next) {
-        if (p->a->kind == N_NAME && strlen(p->a->text) == (size_t)(last - key) &&
-            !memcmp(key, p->a->text, last - key)) {
-          p->flags |= F_JS_DOCUMENTED;
+      Node *formal = fn->items;
+      int destructured = 0;
+      for (; formal; formal = formal->next) {
+        if (formal->a->kind != N_NAME) {
+          destructured = 1;
+        } else if (strlen(formal->a->text) == (size_t)(last - key) &&
+                   !memcmp(formal->a->text, key, last - key)) {
           break;
         }
       }
+      if (!formal) {
+        if (!destructured) {
+          if (arguments < 0) {
+            arguments = !(fn->flags & F_ARROW) && doc_reads_arguments(fn->a, 0);
+          }
+          if (!arguments || !doc_array_parameter(begin, close)) {
+            source_diagnostic(
+                s, key - s->text,
+                arguments ? "TS8029: JSDoc parameter has no matching parameter. Use an "
+                            "array type for arguments."
+                          : "TS8024: JSDoc parameter has no matching parameter.");
+          }
+        }
+        continue;
+      }
+      formal->flags |= F_JS_DOCUMENTED;
+      const char *finish = close;
+      while (finish > begin && isspace((unsigned char)finish[-1])) {
+        finish--;
+      }
+      int opt = *raw == '[' || (finish > begin && finish[-1] == '=');
+      if (formal->flags & F_REST) {
+        const char *first = doc_space(begin, close);
+        if (opt) {
+          source_diagnostic(s, tag - s->text,
+                            "TS1047: A rest parameter cannot be optional.");
+        }
+        if (opt ||
+            (finish - first == 6 &&
+             (!memcmp(first, "string", 6) || !memcmp(first, "number", 6))) ||
+            (finish - first == 7 && !memcmp(first, "boolean", 7))) {
+          source_diagnostic(s, formal->start,
+                            "TS2370: A rest parameter must be of an array type.");
+        }
+      } else if (opt) {
+        Node *entry = source_node(s, N_PARAM, formal->start);
+        entry->a = formal;
+        entry->next = optional;
+        optional = entry;
+      }
+    }
+  }
+  int seen_optional = 0;
+  for (Node *formal = fn->items; optional && formal; formal = formal->next) {
+    Node *entry = optional;
+    while (entry && entry->a != formal) {
+      entry = entry->next;
+    }
+    if (entry) {
+      seen_optional = 1;
+    } else if (seen_optional && !formal->b && !(formal->flags & F_REST)) {
+      source_diagnostic(
+          s, formal->start,
+          "TS1016: A required parameter cannot follow an optional parameter.");
+      break;
     }
   }
   if (!receiver && !contextual && s->arena->no_implicit_this) {
@@ -282,6 +425,13 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       }
       continue;
     }
+    int parameter_tag = doc && (!strcmp(name, "param") || !strcmp(name, "arg") ||
+                                !strcmp(name, "argument"));
+    const char *before = NULL;
+    if (parameter_tag && at < end && *at != '{') {
+      before = at;
+      at = doc_param_type(at, end);
+    }
     int define = !doc && !strcmp(name, "typedef");
     if (define || !strcmp(name, "callback")) {
       alias = NULL;
@@ -318,9 +468,9 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
     } else if (doc && (!strcmp(name, "return") || !strcmp(name, "returns"))) {
       doc->returns =
           doc_type(s->arena, begin, close - (close > begin && close[-1] == '='));
-    } else if (doc && (!strcmp(name, "param") || !strcmp(name, "arg") ||
-                       !strcmp(name, "argument"))) {
-      const char *key = at + (at < end && *at == '[');
+    } else if (parameter_tag) {
+      const char *raw = before ? before : at;
+      const char *key = doc_param_name(raw, end);
       const char *last = doc_name(key, end), *parent = NULL;
       while (last < end && *last == '.') {
         parent = last;
@@ -345,7 +495,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       }
       Node *param = source_node(s, N_PARAM, key - s->text);
       param->text = source_text(s->arena, key, last - key);
-      doc_parameter(param, begin, close, key != at);
+      doc_parameter(param, begin, close, *raw == '[');
       param->next = doc->params;
       doc->params = param;
     } else if (define || field) {
