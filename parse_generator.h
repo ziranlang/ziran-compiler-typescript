@@ -1281,6 +1281,11 @@ static int gen_statement(Generator *g, Node *n, int next, GeneratorFlow flow) {
     }
     branch->b = gen_block(g, gen_jump(g, body));
     branch->c = gen_block(g, gen_jump(g, next));
+    if (gen_suspends(branch->a)) {
+      Node *suspend = gen_spill(g, &branch->a);
+      int test = gen_state(g, branch, flow.handler);
+      branch = gen_jump(g, gen_statement(g, suspend, test, flow));
+    }
     gen_case(g, loop, branch, flow.handler);
     if (n->kind == N_FOR && n->a) {
       return gen_statement(g, n->a->kind == N_VARIABLES ? n->a : gen_expr(g, n->a),
