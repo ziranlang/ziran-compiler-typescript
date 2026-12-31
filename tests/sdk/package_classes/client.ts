@@ -10,6 +10,7 @@ import {
   Pair,
   build,
   Lots,
+  cast,
   Gen,
   Tagged
 } from "./library";
@@ -42,3 +43,4 @@ console.log(new make("z").s, none);
 const side: Side = "left";
 const step: Step = (x) => x + 1;
 console.log(side, step(1));
+console.log(cast);

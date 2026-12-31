@@ -717,6 +717,12 @@ static Node *function(Parser *p, int declaration, int is_async) {
     param->annotation = source_node(n->source, N_TYPE_NAME, n->start);
     param->annotation->text = "any";
     param->next = n->items;
+    if (n->items && n->items->a->kind == N_NAME && n->items->a->text &&
+        !strcmp(n->items->a->text, "this")) {
+      /* A written this parameter is no argument. The same slot carries it. */
+      param->start = n->items->start;
+      param->next = n->items->next;
+    }
     n->items = param;
   }
   if (generator) {

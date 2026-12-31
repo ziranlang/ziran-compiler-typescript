@@ -40,6 +40,8 @@ def main():
             refusals.append(re.findall(r'invalid\.ts:(\d+:\d+)', result.stdout + result.stderr))
         if output[0] != output[1]:
             raise SystemExit(f'source printed\n{output[0]}\nimage printed\n{output[1]}')
+        if not output[0].endswith('made cast,made typed\n'):
+            raise SystemExit(f'new called a function as a plain call\n{output[0]}')
         lines = (CASES / 'invalid.ts').read_text().count(';\n') - 2
         if refusals[0] != refusals[1] or len(refusals[0]) != lines:
             raise SystemExit(f'refused calls differ: {refusals}, expected {lines}')

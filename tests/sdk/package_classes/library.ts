@@ -37,6 +37,9 @@ function both(this: any, x: any): any {
 }
 export const Both = both as unknown as Make;
 export const Lots = both as unknown as Many;
+// A cast decides that new constructs a function.
+export const cast =
+  new (both as any)("cast").s + "," + new (both as unknown as Make)("typed").s;
 export function pairs<T>(first: string, ...rest: T[]): T[] {
   return rest;
 }
