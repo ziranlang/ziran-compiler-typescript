@@ -196,6 +196,49 @@ typedef struct {
   Node *type, *returns, *params;
 } DocAnnotation;
 
+static Node *doc_union_name(Source *s, Node *type, const char *name) {
+  if (!type) {
+    return NULL;
+  }
+  Node *either = source_node(s, N_TYPE_UNION, 0);
+  either->a = type;
+  either->b = source_node(s, N_TYPE_NAME, 0);
+  either->b->text = name;
+  return either;
+}
+
+/* Optionality affects arity independently of the parameter's value type. */
+static void doc_parameter(Node *param, const char *begin, const char *end,
+                          int bracketed) {
+  Source *s = param->source;
+  begin = doc_space(begin, end);
+  while (end > begin && isspace((unsigned char)end[-1])) {
+    end--;
+  }
+  if (end > begin && end[-1] == '=') {
+    bracketed = 1;
+    end--;
+  }
+  int nullable = 0;
+  while (begin < end && (*begin == '?' || *begin == '!')) {
+    nullable |= *begin == '?';
+    begin = doc_space(begin + 1, end);
+  }
+  while (end > begin && (end[-1] == '?' || end[-1] == '!')) {
+    nullable |= end[-1] == '?';
+    end--;
+  }
+  Node *type = doc_type(s->arena, begin, end);
+  if (nullable) {
+    type = doc_union_name(s, type, "null");
+  }
+  if (bracketed) {
+    param->flags |= F_OPTIONAL;
+    type = doc_union_name(s, type, "undefined");
+  }
+  param->annotation = type;
+}
+
 static Node *doc_tags(Parser *p, const char *start, const char *end,
                       DocAnnotation *doc) {
   Source *s = p->lex.source;
@@ -278,7 +321,7 @@ static Node *doc_tags(Parser *p, const char *start, const char *end,
       }
       Node *param = source_node(s, N_PARAM, key - s->text);
       param->text = source_text(s->arena, key, last - key);
-      param->annotation = doc_type(s->arena, begin, close);
+      doc_parameter(param, begin, close, key != at);
       param->next = doc->params;
       doc->params = param;
     } else if (define || field) {
@@ -380,6 +423,10 @@ static const char *doc_primitive(Node *type) {
 
 static int doc_incompatible(Parser *p, Node *value, Node *type, const char *actual,
                             unsigned *budget) {
+  if (!p->lex.source->arena->strict_null_checks &&
+      (!strcmp(actual, "null") || !strcmp(actual, "undefined"))) {
+    return 0;
+  }
   if (!*budget || !(type = doc_resolve(p, type))) {
     return 0;
   }
@@ -419,10 +466,21 @@ static const char *doc_literal(Node *value) {
   if (!value) {
     return NULL;
   }
+  if (value->kind == N_NULL) {
+    return "null";
+  }
   return value->kind == N_NUMBER   ? "number"
          : value->kind == N_BOOL   ? "boolean"
          : value->kind == N_STRING ? "string"
                                    : NULL;
+}
+
+static const char *doc_argument_type(Parser *p, Node *value) {
+  if (value->kind == N_NAME && !strcmp(value->text, "undefined") &&
+      !doc_binding(p, value->text)) {
+    return "undefined";
+  }
+  return doc_literal(value);
 }
 
 static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
@@ -458,7 +516,7 @@ static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
     return;
   }
   if (value->kind != N_OBJECT) {
-    doc_assignment(p, value, type, doc_literal(value), location, !depth);
+    doc_assignment(p, value, type, doc_argument_type(p, value), location, !depth);
     return;
   }
   Node *keys = NULL;
@@ -547,6 +605,51 @@ static void doc_check_value(Parser *p, Node *value, Node *type, size_t location,
   }
 }
 
+static Node *doc_param_tag(Node *tags, Node *name) {
+  for (Node *tag = tags; name && name->kind == N_NAME && tag; tag = tag->next) {
+    if (!strcmp(tag->text, name->text)) {
+      return tag;
+    }
+  }
+  return NULL;
+}
+
+static void doc_call(Parser *p, Node *call) {
+  DocBinding *binding = doc_binding(p, call->a->text);
+  if (!binding || !binding->params || !binding->value ||
+      binding->value->kind != N_FUNCTION) {
+    return;
+  }
+  Node *arg = call->items;
+  Node *bad = NULL;
+  for (Node *formal = binding->value->items; formal; formal = formal->next) {
+    if ((formal->flags & F_REST) || (arg && (arg->flags & F_SPREAD))) {
+      return;
+    }
+    Node *tag = doc_param_tag(binding->params, formal->a);
+    if (!arg) {
+      if (tag && !(tag->flags & F_OPTIONAL) && !formal->b) {
+        source_diagnostic(call->source, call->start,
+                          "TS2554: Expected an argument for '%s'.", tag->text);
+        return;
+      }
+      continue;
+    }
+    const char *actual = doc_argument_type(p, arg);
+    unsigned budget = 256;
+    if (!bad && tag && actual && !(formal->b && !strcmp(actual, "undefined")) &&
+        doc_incompatible(p, arg, tag->annotation, actual, &budget)) {
+      bad = arg;
+    }
+    arg = arg->next;
+  }
+  if (bad) {
+    source_diagnostic(
+        call->source, bad->start,
+        "TS2345: Argument is not assignable to the documented parameter type.");
+  }
+}
+
 /* Parameter writes and returns belong to the enclosing function only. */
 static void doc_function_body(Parser *p, Node *fn, Node *body, Node *signature,
                               DocAnnotation *doc) {
@@ -555,9 +658,23 @@ static void doc_function_body(Parser *p, Node *fn, Node *body, Node *signature,
     return;
   }
   if (body->kind == N_BLOCK) {
+    DocBinding *outer = p->doc_values;
+    for (Node *stmt = body->items; stmt; stmt = stmt->next) {
+      if (stmt->kind != N_VARIABLES || (stmt->flags & F_VAR)) {
+        continue;
+      }
+      for (Node *local = stmt->items; local; local = local->next) {
+        for (Node *param = fn->items; param; param = param->next) {
+          if (param->a->kind == N_NAME && pattern_binds(local->a, param->a->text)) {
+            doc_bind(p, param->a->text, NULL);
+          }
+        }
+      }
+    }
     for (Node *stmt = body->items; stmt; stmt = stmt->next) {
       doc_function_body(p, fn, stmt, signature, doc);
     }
+    p->doc_values = outer;
     return;
   }
   if (body->kind == N_IF) {
@@ -568,6 +685,10 @@ static void doc_function_body(Parser *p, Node *fn, Node *body, Node *signature,
   if (body->kind == N_EXPR && body->a && body->a->kind == N_BINARY &&
       !strcmp(body->a->text, "=")) {
     Node *left = body->a->a;
+    Node *parameter = doc_param_tag(doc->params, left);
+    if (parameter && !doc_binding(p, left->text)) {
+      doc_check_value(p, body->a->b, parameter->annotation, left->start, 1, 0);
+    }
     if (left->kind == N_GET && left->a->kind == N_NAME) {
       for (Node *tag = doc->params; tag; tag = tag->next) {
         Node *type = doc_resolve(p, tag->annotation);
@@ -593,7 +714,7 @@ static void doc_function_body(Parser *p, Node *fn, Node *body, Node *signature,
   size_t at = doc->initializer && signature && !doc->returns && body->kind == N_RETURN
                   ? doc->binding_at
                   : body->start;
-  if (value->kind == N_NAME) {
+  if (value->kind == N_NAME && !doc_binding(p, value->text)) {
     Node *formal = signature ? signature->items : NULL;
     for (Node *param = fn->items; param; param = param->next) {
       if (param->a->kind == N_NAME && !strcmp(param->a->text, value->text)) {
@@ -684,7 +805,10 @@ static void doc_annotation(Parser *p, Node *value, size_t offset, size_t locatio
   Node *signature = type && type->kind == N_TYPE_FUNCTION && !type->next ? type : NULL;
   doc.binding_at = location;
   doc.initializer = context == DOC_INITIALIZER;
+  DocBinding *outer = p->doc_values;
+  p->doc_values = NULL;
   doc_function_body(p, value, value->a, signature, &doc);
+  p->doc_values = outer;
 }
 
 /* Compare only types with a known relationship. Variance changes the
@@ -725,6 +849,9 @@ static int doc_bad_assignment(Parser *p, Node *source, Node *target) {
 static void doc_expression(Parser *p, Node *expr) {
   if (!expr) {
     return;
+  }
+  if (expr->kind == N_CALL && expr->a && expr->a->kind == N_NAME) {
+    doc_call(p, expr);
   }
   if (expr->kind == N_BINARY && !strcmp(expr->text, "=") && expr->a->kind == N_NAME) {
     DocBinding *to = doc_binding(p, expr->a->text);

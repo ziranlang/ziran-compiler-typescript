@@ -53,6 +53,22 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("/** @param {number} a */ function f(a){{let a=\"\"; a=\"ok\";}}", {}, []),
+    ("/** @param {number} a */ function f(a=1){}\nf(); f(undefined); f(null);", {}, ["2345@2:22"]),
+    ("/** @param {number} a @param {string=} b */ function f(a,b){}\nf(1); f(1,2); f(1,\"ok\"); f();", {}, ["2345@2:11", "2554@2:26"]),
+    ("/** @param {number=} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2322@1:41", "2345@2:14", "2345@2:37"]),
+    ("/** @param {number} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2322@1:40", "2322@1:48", "2554@2:1", "2345@2:14", "2345@2:23", "2345@2:37"]),
+    ("/** @param {?number=} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2345@2:37"]),
+    ("/** @param {number|null=} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2345@2:37"]),
+    ("/** @param {number|undefined} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2322@1:50", "2554@2:1", "2345@2:14", "2345@2:37"]),
+    ("/** @param {number|undefined=} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2322@1:51", "2345@2:14", "2345@2:37"]),
+    ("/** @param {???!?number?=} x */ function f(x){x=null; x=undefined;}\nf(); f(1); f(null); f(undefined); f(\"no\");", {}, ["2345@2:37"]),
+    ("/** @param {number=} a */ function f(a){a=null;}\nf(null);", {}, ["2322@1:41", "2345@2:3"]),
+    ("/** @param {number=} a */ function f(a){a=null;}\nf(null);", {"strict": False, "strictNullChecks": True}, ["2322@1:41", "2345@2:3"]),
+    ("/** @param {number=} a */ function f(a){a=null;}\nf(null);", {"strictNullChecks": False}, []),
+    ("/** @param {number} [a] */ function f(a){a=undefined;}\nf(); f(undefined); f(1);", {}, []),
+    ("/** @param {number=} a */ function f(a){}\nf(\"wrong\");", {}, ["2345@2:3"]),
+    ("/** @type {number} */ const x = null;", {}, ["2322@1:29"]),
     ("/** @template out T @typedef {{x:T}} Box */\n/** @type {Box<string>} */ let a={x:\"s\"};\n/** @type {Box<unknown>} */ let b={x:1};\na=b; b=a;", {}, ["2322@4:1"]),
     ("/** @template in T @typedef {{f:(x:T)=>void}} Box */\n/** @type {Box<string>} */ let a={f:x=>x};\n/** @type {Box<unknown>} */ let b={f:x=>x};\na=b; b=a;", {}, ["2322@4:6"]),
     ("/** @template in out T @typedef {{f:(x:T)=>T}} Box */\n/** @type {Box<string>} */ let a={f:x=>x};\n/** @type {Box<unknown>} */ let b={f:x=>x};\na=b; b=a;", {}, ["2322@4:1", "2322@4:6"]),
