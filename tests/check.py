@@ -653,6 +653,22 @@ def verify_check_js(compiler, output, env, results):
             actual = re.findall(r": TS(\d+):", run.stderr)
             if run.returncode != int(bool(expected)) or actual != expected:
                 raise AssertionError((js, local, name, expected, run.returncode, run.stderr))
+        writes = [
+            ("const a = {}; a.d = function() {};", "a.d.prototype = {};", []),
+            ("function C() {}", "C.prototype.foo = function() {};", []),
+            ("function C() {} export {};", "C.prototype.foo = 1;", ["2304"]),
+            ("const a = {}; module.exports = a;", "a.x = 1;", ["2304"]),
+            ("function f() { let a = {}; }", "a.x = 1;", ["2304"]),
+            ("let a;", "outside = 1;", ["2304"]),
+        ]
+        for script, write, expected in writes:
+            source.write_text(script + "\n")
+            entry.write_text(write + "\n")
+            run = subprocess.run([str(compiler), "check", str(entry)], env=env,
+                                 capture_output=True, text=True)
+            actual = re.findall(r": TS(\d+):", run.stderr)
+            if run.returncode != int(bool(expected)) or actual != expected:
+                raise AssertionError((script, write, expected, run.returncode, run.stderr))
         declaration = source.with_name("definition.d.ts")
         config_data = json.loads(config.read_text())
         config_data["files"] = [declaration.name, entry.name]
@@ -688,7 +704,7 @@ def verify_check_js(compiler, output, env, results):
             if run.returncode != int(bool(expected)) or actual != expected:
                 raise AssertionError((definition, js, expected, run.returncode, run.stderr))
     results["jsDeclarationRoots"] = {"cases": len(roots)}
-    results["jsDocRoots"] = {"cases": len(projects)}
+    results["jsDocRoots"] = {"cases": len(projects) + len(writes)}
     results["jsScriptRoots"] = {"cases": len(scripts)}
     results["checkJs"] = {"cases": len(JS_CHECKS)}
 
