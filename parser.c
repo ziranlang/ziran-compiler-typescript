@@ -4827,6 +4827,7 @@ static Node *parse_statement_body(Parser *p) {
   }
   if (token_take(l, "with")) {
     int javascript = frontend_javascript_source(l->source);
+    int ignored = source_ignored_line(l->source, n->start);
     if (!javascript) {
       source_diagnostic(l->source, n->start,
                         "TS1101: with statements are not allowed in strict mode");
@@ -4852,7 +4853,9 @@ static Node *parse_statement_body(Parser *p) {
       source_syntax_error(l->source, n->start,
                           "TS1101: with statements are not allowed in strict mode");
     }
-    return javascript ? with_statement(n, body) : n;
+    /* Preserve the dynamic scope and its hoisted var declarations when a
+     * source directive allows checking to continue past this statement. */
+    return javascript || ignored ? with_statement(n, body) : n;
   }
   if (token_take(l, "export")) {
     if (!frontend_javascript_source(l->source) && using_declaration(p, 0)) {
