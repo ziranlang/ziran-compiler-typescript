@@ -571,6 +571,35 @@ def verify_check_js(compiler, output, env, results):
             actual = re.findall(r": TS(\d+):", run.stderr)
             if run.returncode != int(bool(expected)) or actual != expected:
                 raise AssertionError((js, ts, expected, run.returncode, run.stderr))
+        entry = source.with_name("consumer.js")
+        config.write_text(json.dumps({"compilerOptions": dict(strict=True, checkJs=True,
+            allowJs=True, noEmit=True, lib=["ESNext"], types=[], target="ESNext",
+            module="ESNext", moduleResolution="bundler"), "files": [source.name, entry.name]}))
+        namespace = "const ns = {};\n/** @typedef {number} ns.Num */\n"
+        alias = "/** @typedef {string} Alias */\n"
+        names = [
+            (alias, "Alias", []),
+            (alias + "export {};", "Alias", ["2304"]),
+            (alias + "module.exports = {};", "Alias", ["2304"]),
+            (namespace, "ns.Num", []),
+            (namespace, "ns.Unknown", ["2694"]),
+            (namespace + "export {};", "ns.Num", ["2503"]),
+        ]
+        imports = [("export {ns};", "import {ns as api} from './entry.js';"),
+                   ("exports.ns = ns;", "const {ns:api} = require('./entry.js');")]
+        projects = [(js, "", name, errors) for js, name, errors in names]
+        for export, local in imports:
+            for name, errors in [("api.Num", []), ("ns.Num", ["2503"]), ("api.Unknown", ["2694"])]:
+                projects.append((namespace + export, local, name, errors))
+        for js, local, name, expected in projects:
+            source.write_text(js + "\n")
+            entry.write_text(local + "\n/** @type {" + name + "} */ let value;\n")
+            run = subprocess.run([str(compiler), "check", str(entry)], env=env,
+                                 capture_output=True, text=True)
+            actual = re.findall(r": TS(\d+):", run.stderr)
+            if run.returncode != int(bool(expected)) or actual != expected:
+                raise AssertionError((js, local, name, expected, run.returncode, run.stderr))
+    results["jsDocRoots"] = {"cases": len(projects)}
     results["jsScriptRoots"] = {"cases": len(scripts)}
     results["checkJs"] = {"cases": len(JS_CHECKS)}
 
