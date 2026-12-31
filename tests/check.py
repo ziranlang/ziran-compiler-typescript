@@ -53,6 +53,14 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("/** @import x = require('types') */", {}, ["1005@1:15", "1141@1:15"]),
+    ("/** @import * as f from './lib' with */", {}, ["1464@1:33", "2857@1:33", "1005@1:38"]),
+    ("/** @import { A } from './lib' with { type: 'json' } */\n/** @type {A} */ let a;", {}, ["2857@1:32"]),
+    ("/** @import * as f from './lib' with { type: 'json' } */", {}, ["2857@1:33"]),
+    ("/** @import { A } from './lib' with { 'resolution-mode': 'import' } */", {}, []),
+    ("/** @import { A } from './lib' with { type: 'json' } */\n/** @import * as f from './lib' with { type: 'json' } */", {}, ["2857@1:32", "2857@2:33"]),
+    ("/** @import { None } from './lib' */\n/** @type {None} */ let x;", {}, ["2614@1:15"]),
+    ("/** @import { A } from './absent' */\n/** @type {A} */ let x;", {}, ["2307@1:24"]),
     ("/** @import { A } from './lib' */\n/** @type {A} */ let x;", {}, []),
     ("/** @import { A as B } from './lib' */\n/** @type {B} */ let x;", {}, []),
     ("/** @import { A as B } from './lib' */\n/** @type {A} */ let x;", {}, ["2304@2:12"]),
@@ -599,6 +607,31 @@ def verify_check_js(compiler, output, env, results):
             actual = re.findall(r": TS(\d+):", run.stderr)
             if run.returncode != int(bool(expected)) or actual != expected:
                 raise AssertionError((js, local, name, expected, run.returncode, run.stderr))
+        declaration = source.with_name("definition.d.ts")
+        config_data = json.loads(config.read_text())
+        config_data["files"] = [declaration.name, entry.name]
+        config.write_text(json.dumps(config_data))
+        heritage = "/** @augments A<number> */\nclass B extends A {}"
+        roots = [
+            ("declare class A<T> { x: T }", heritage, []),
+            ("export declare class A<T> {}", heritage, ["2304"]),
+            ("declare class Other<T> {}", heritage, ["2304"]),
+            ("interface A<T> {}", heritage, ["2693"]),
+            ("interface A {}", "/** @type {A} */ let value;", []),
+            ("export interface A {}", "/** @type {A} */ let value;", ["2304"]),
+        ]
+        for operator, errors in [(".", []), ("?.", ["2749"])]:
+            roots.append(("export class C {}", "const C = require('./definition')" + operator +
+                          "C;\n/** @type {C} */ let c;", errors))
+        for definition, js, expected in roots:
+            declaration.write_text(definition + "\n")
+            entry.write_text(js + "\n")
+            run = subprocess.run([str(compiler), "check", str(entry)], env=env,
+                                 capture_output=True, text=True)
+            actual = re.findall(r": TS(\d+):", run.stderr)
+            if run.returncode != int(bool(expected)) or actual != expected:
+                raise AssertionError((definition, js, expected, run.returncode, run.stderr))
+    results["jsDeclarationRoots"] = {"cases": len(roots)}
     results["jsDocRoots"] = {"cases": len(projects)}
     results["jsScriptRoots"] = {"cases": len(scripts)}
     results["checkJs"] = {"cases": len(JS_CHECKS)}

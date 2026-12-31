@@ -565,30 +565,74 @@ static void doc_import(Parser *p, const char *tag, const char *begin, const char
   arena->trial = &trial;
   arena->trial_silent = 1;
   Node *request;
+  size_t equal = 0, attribute = 0, path_start = 0;
+  int missing = 0;
   if (setjmp(trial)) {
     request = NULL;
+    equal = attribute = 0;
   } else {
-    lex_next(&parser.lex);
-    request = import(&parser);
-    if (request && request->kind == N_IMPORT && request->items) {
-      Lexer path = {.source = &source};
-      lex_next(&path);
-      while (path.token.kind != TOK_END && path.token.start < parser.lex.previous_end) {
-        if (token_take(&path, "from")) {
-          if (path.token.kind == TOK_STRING) {
-            request->start = path.token.start;
-            break;
-          }
-        } else {
-          lex_next(&path);
+    /* JSDoc uses an import clause, never an import-equals declaration.
+     * Preserve the module request even when its attributes are invalid. */
+    Lexer look = {.source = &source};
+    lex_next(&look);
+    lex_next(&look);
+    lex_next(&look);
+    if (look.token.kind == TOK_NAME) {
+      lex_next(&look);
+      if (token_is(&look, "=")) {
+        equal = look.token.start;
+      }
+    }
+    while (look.token.kind != TOK_END && !equal) {
+      if (!token_take(&look, "from")) {
+        lex_next(&look);
+        continue;
+      }
+      if (look.token.kind != TOK_STRING) {
+        continue;
+      }
+      path_start = look.token.start;
+      lex_next(&look);
+      if (token_is(&look, "with")) {
+        size_t pos = look.token.start;
+        lex_next(&look);
+        missing = !token_take(&look, "{");
+        if (missing || look.token.kind != TOK_STRING ||
+            strcmp(look.token.text, "resolution-mode")) {
+          attribute = pos;
+          text[pos] = 0;
+          source.length = pos;
         }
       }
+      break;
+    }
+    lex_next(&parser.lex);
+    request = equal ? NULL : import(&parser);
+    if (request && path_start) {
+      request->start = path_start;
     }
   }
   arena->trial = saved;
   arena->trial_silent = silent;
   if (arena->diagnostic_count != count) {
     source_discard_diagnostics(arena, count);
+  }
+  if (equal) {
+    size_t at = begin - origin->text + (equal - skip);
+    source_diagnostic(origin, at, "TS1005: 'from' expected.");
+    source_diagnostic(origin, at, "TS1141: String literal expected.");
+  }
+  if (attribute) {
+    size_t at = begin - origin->text + (attribute - skip);
+    if (missing) {
+      source_diagnostic(origin, at, "TS1464: Expected one resolution-mode attribute.");
+    }
+    source_diagnostic(
+        origin, at,
+        "TS2857: Import attributes cannot be used with type-only imports or exports.");
+    if (missing) {
+      source_diagnostic(origin, end - origin->text, "TS1005: '{' expected.");
+    }
   }
   if (!request || request->kind != N_IMPORT || !request->text || !request->items) {
     return;
