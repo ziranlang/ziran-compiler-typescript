@@ -324,6 +324,9 @@ static Node *element(Parser *p, Node *parent, Node *root) {
             s->text[l->token.end] == '/') {
           source_syntax_error(s, l->token.start, "TS1109: Expression expected.");
         }
+        if (token_take(l, "...")) {
+          expr->flags |= F_SPREAD;
+        }
         expr->a = parse_expression(p, 1);
         parse_append(&children, &last, expr);
       }
