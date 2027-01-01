@@ -11,6 +11,7 @@ import {
   build,
   Lots,
   cast,
+  Lamp,
   Gen,
   Tagged
 } from "./library";
@@ -43,4 +44,38 @@ console.log(new make("z").s, none);
 const side: Side = "left";
 const step: Step = (x) => x + 1;
 console.log(side, step(1));
+const Inner = function (x: string) {
+  return { s: x };
+} as unknown as Make;
+const Named: any = function (this: any) {
+  this.s = "white";
+};
+const direct = new (
+  function (this: any) {
+    this.s = "green";
+  } as any
+)();
+console.log(
+  new Lamp("red").s,
+  new Inner("blue").s,
+  direct.s,
+  new Named().s,
+  Named.name
+);
+const refused: any[] = [
+  (x: string) => x,
+  async function () {},
+  function* () {},
+  {
+    method() {}
+  }.method
+];
+for (const callee of refused) {
+  try {
+    new callee("x");
+    console.log("constructed");
+  } catch (error) {
+    console.log((error as Error).name);
+  }
+}
 console.log(cast);

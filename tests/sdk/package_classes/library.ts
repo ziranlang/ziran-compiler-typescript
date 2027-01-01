@@ -37,6 +37,10 @@ function both(this: any, x: any): any {
 }
 export const Both = both as unknown as Make;
 export const Lots = both as unknown as Many;
+// new constructs a function expression without a name.
+export const Lamp = function (...colors: string[]) {
+  return { s: "lit " + colors[0] };
+} as unknown as Make;
 // A cast decides that new constructs a function.
 export const cast =
   new (both as any)("cast").s + "," + new (both as unknown as Make)("typed").s;

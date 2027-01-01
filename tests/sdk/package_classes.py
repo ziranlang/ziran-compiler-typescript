@@ -42,6 +42,8 @@ def main():
             raise SystemExit(f'source printed\n{output[0]}\nimage printed\n{output[1]}')
         if not output[0].endswith('made cast,made typed\n'):
             raise SystemExit(f'new called a function as a plain call\n{output[0]}')
+        if '\nlit red blue green white Named\n' + 'TypeError\n' * 4 not in output[0]:
+            raise SystemExit(f'new must construct function expressions and refuse other functions\n{output[0]}')
         lines = (CASES / 'invalid.ts').read_text().count(';\n') - 2
         if refusals[0] != refusals[1] or len(refusals[0]) != lines:
             raise SystemExit(f'refused calls differ: {refusals}, expected {lines}')
