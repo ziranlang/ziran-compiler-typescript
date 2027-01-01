@@ -3429,7 +3429,8 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
             if (stmt->kind == N_EXPR && (call = single_super_call(stmt))) {
               break;
             }
-            if (!check_receiver || !(source_base || error_base)) {
+            /* The Java frontend may choose a constructor before super(). */
+            if (!(check_receiver || java_base) || !(source_base || error_base)) {
               break;
             }
             if ((call = single_super_call(stmt))) {
