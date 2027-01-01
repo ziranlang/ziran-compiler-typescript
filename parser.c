@@ -4425,10 +4425,16 @@ static Node *import(Parser *p) {
         source_error(l->source, l->token.start,
                      "TS18059: Named imports are not allowed in a deferred import.");
       }
-      if (look.token.kind == TOK_NAME &&
-          !(token_take(&look, "from") && look.token.kind == TOK_STRING)) {
-        source_error(l->source, l->token.start,
-                     "TS18058: Default imports are not allowed in a deferred import.");
+      if (look.token.kind == TOK_NAME) {
+        lex_next(&look);
+        if (token_is(&look, "from") || token_is(&look, ",")) {
+          source_error(
+              l->source, l->token.start,
+              "TS18058: Default imports are not allowed in a deferred import.");
+        }
+        if (token_is(&look, "*")) {
+          source_syntax_error(l->source, look.token.start, "TS1005: 'from' expected.");
+        }
       }
     }
   } else if (token_is(l, "import") && !frontend_javascript_source(l->source)) {

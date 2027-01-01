@@ -7,6 +7,7 @@ import tempfile
 
 
 CASES = [
+    ('ts', 'import defer type * as ns from "./mod";', '1005@1:19'),
     ('ts', 'import.bad();', '18061@1:8'),
     ('ts', 'import.bad;', '17012@1:8'),
     ('ts', 'import.defer;', '1005@1:13'),
