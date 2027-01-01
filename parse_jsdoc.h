@@ -566,11 +566,12 @@ static void doc_import(Parser *p, const char *tag, const char *begin, const char
   arena->trial = &trial;
   arena->trial_silent = 1;
   Node *request;
-  size_t equal = 0, attribute = 0, path_start = 0;
-  int missing = 0;
+  size_t unexpected = 0, attribute = 0, path_start = 0;
+  size_t expression = 0;
+  int missing = 0, missing_from = 0;
   if (setjmp(trial)) {
     request = NULL;
-    equal = attribute = 0;
+    unexpected = attribute = expression = 0;
   } else {
     /* JSDoc uses an import clause, never an import-equals declaration.
      * Preserve the module request even when its attributes are invalid. */
@@ -578,16 +579,27 @@ static void doc_import(Parser *p, const char *tag, const char *begin, const char
     lex_next(&look);
     lex_next(&look);
     lex_next(&look);
-    if (look.token.kind == TOK_NAME) {
+    /* An absent expression is reported at the previous token's end, before
+     * trailing whitespace. A missing 'from' points at the next token. */
+    if (look.token.kind == TOK_END) {
+      expression = skip;
+    } else if (look.token.kind == TOK_NAME) {
       lex_next(&look);
-      if (token_is(&look, "=")) {
-        equal = look.token.start;
+      if (look.token.kind == TOK_END) {
+        expression = look.previous_end;
+        missing_from = 1;
+      } else if (token_is(&look, "=") || token_is(&look, "*")) {
+        unexpected = look.token.start;
       }
     }
-    while (look.token.kind != TOK_END && !equal) {
+    while (look.token.kind != TOK_END && !unexpected) {
       if (!token_take(&look, "from")) {
         lex_next(&look);
         continue;
+      }
+      if (look.token.kind == TOK_END) {
+        expression = look.previous_end;
+        break;
       }
       if (look.token.kind != TOK_STRING) {
         continue;
@@ -608,7 +620,7 @@ static void doc_import(Parser *p, const char *tag, const char *begin, const char
       break;
     }
     lex_next(&parser.lex);
-    request = equal ? NULL : import(&parser);
+    request = unexpected || expression ? NULL : import(&parser);
     if (request && path_start) {
       request->start = path_start;
     }
@@ -618,8 +630,15 @@ static void doc_import(Parser *p, const char *tag, const char *begin, const char
   if (arena->diagnostic_count != count) {
     source_discard_diagnostics(arena, count);
   }
-  if (equal) {
-    size_t at = begin - origin->text + (equal - skip);
+  if (expression) {
+    source_diagnostic(origin, begin - origin->text + (expression - skip),
+                      "TS1109: Expression expected.");
+    if (missing_from) {
+      source_diagnostic(origin, end - origin->text, "TS1005: 'from' expected.");
+    }
+  }
+  if (unexpected) {
+    size_t at = begin - origin->text + (unexpected - skip);
     source_diagnostic(origin, at, "TS1005: 'from' expected.");
     source_diagnostic(origin, at, "TS1141: String literal expected.");
   }
