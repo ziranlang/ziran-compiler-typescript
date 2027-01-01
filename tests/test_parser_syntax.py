@@ -7,6 +7,20 @@ import tempfile
 
 
 CASES = [
+    ('ts', 'import.bad();', '18061@1:8'),
+    ('ts', 'import.bad;', '17012@1:8'),
+    ('ts', 'import.defer;', '1005@1:13'),
+    ('ts', 'import defer thing from "./mod";', '18058@1:8'),
+    ('ts', 'import defer from from "./mod";', '18058@1:8'),
+    ('ts', 'import defer {thing} from "./mod";', '18059@1:8'),
+    ('ts', 'import defer from "./mod"; defer;', None, ('mod.ts', 'export default 1;')),
+    ('ts', 'export defer * as ns from "./mod";', '1128@1:1'),
+    ('ts', 'const x = import {a} from "./mod";', '1109@1:11'),
+    ('ts', 'import\nimport {a} from "./mod";', '1109@2:1'),
+    ('ts', 'import<string>("./mod");', '1326@1:1'),
+    ('ts', 'import(...["./mod"]);', '1325@1:8'),
+    ('ts', 'new import("./mod");', '1109@1:5'),
+    ('ts', 'const obj = {import: () => 1}; obj.import();', None),
     ('d.ts', 'declare const x: number; export declare function f(): void;', None),
     ('d.ts', 'interface I { x: number } type T = I;', None),
     ('d.ts', 'export function render(): string;', None),

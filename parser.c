@@ -3154,30 +3154,46 @@ void parse_check_literal(Parser *p) {
  * calls of import.source and import.defer. None of the calls is a constructor. */
 static void check_import_expression(Lexer look, int constructor) {
   size_t at = look.token.start;
-  if (!frontend_javascript_source(look.source) || !token_take(&look, "import")) {
+  if (!token_take(&look, "import")) {
     return;
   }
+  int js = frontend_javascript_source(look.source);
   int call = token_is(&look, "(");
   if (token_take(&look, ".")) {
     if (token_is(&look, "meta") && !look.token.escaped) {
       return;
     }
-    int phase = token_is(&look, "source") || token_is(&look, "defer");
+    Token property = look.token;
+    int phase = token_is(&look, "defer") || (js && token_is(&look, "source"));
     lex_next(&look);
+    if (!js && !phase && property.kind == TOK_NAME) {
+      source_error(look.source, property.start,
+                   token_is(&look, "(")
+                       ? "TS18061: '%s' is not a valid meta-property for keyword "
+                         "'import'. Did you mean 'meta' or 'defer'?"
+                       : "TS17012: '%s' is not a valid meta-property for keyword "
+                         "'import'. Did you mean 'meta'?",
+                   property.text);
+    }
+    if (!js && phase && !token_is(&look, "(")) {
+      source_syntax_error(look.source, look.token.start, "TS1005: '(' expected.");
+    }
     call = phase && token_is(&look, "(");
+  } else if (!js && (constructor || (!call && !token_is(&look, "<")))) {
+    source_syntax_error(look.source, at, "TS1109: Expression expected.");
   }
-  if (!call) {
-    source_error(look.source, at,
-                 "TS17012: This is not a valid meta-property for keyword 'import'.");
-  }
-  if (constructor) {
+  if (constructor || (!js && token_is(&look, "<"))) {
     source_error(look.source, at,
                  "TS1326: This use of 'import' is invalid. 'import()' calls can be "
                  "written, but they must have parentheses and cannot have type "
                  "arguments.");
   }
+  if (!call) {
+    source_error(look.source, at,
+                 "TS17012: This is not a valid meta-property for keyword 'import'.");
+  }
   lex_next(&look);
-  if (token_is(&look, ")")) {
+  if (js && token_is(&look, ")")) {
     source_syntax_error(look.source, look.token.start, "TS1109: Expression expected.");
   }
   if (token_is(&look, "...")) {
@@ -4400,9 +4416,23 @@ static Node *import(Parser *p) {
   }
   /* `defer` is also a valid default binding, including before a comma. */
   Lexer look = *l;
-  if (!l->token.escaped && token_take(&look, "defer") && token_is(&look, "*")) {
-    lex_next(l);
-    n->flags |= F_IMPORT_DEFER;
+  if (!l->token.escaped && token_take(&look, "defer")) {
+    if (token_is(&look, "*")) {
+      lex_next(l);
+      n->flags |= F_IMPORT_DEFER;
+    } else if (!frontend_javascript_source(l->source)) {
+      if (token_is(&look, "{")) {
+        source_error(l->source, l->token.start,
+                     "TS18059: Named imports are not allowed in a deferred import.");
+      }
+      if (look.token.kind == TOK_NAME &&
+          !(token_take(&look, "from") && look.token.kind == TOK_STRING)) {
+        source_error(l->source, l->token.start,
+                     "TS18058: Default imports are not allowed in a deferred import.");
+      }
+    }
+  } else if (token_is(l, "import") && !frontend_javascript_source(l->source)) {
+    source_syntax_error(l->source, l->token.start, "TS1109: Expression expected.");
   }
   size_t clause = l->token.start;
   look = *l;
@@ -4935,6 +4965,12 @@ static Node *parse_statement_body(Parser *p) {
     }
   }
   if (token_take(l, "export")) {
+    Lexer export_head = *l;
+    if (!frontend_javascript_source(l->source) && token_take(&export_head, "defer") &&
+        token_is(&export_head, "*")) {
+      source_syntax_error(l->source, n->start,
+                          "TS1128: Declaration or statement expected.");
+    }
     if (!frontend_javascript_source(l->source) && token_take(l, "as")) {
       token_expect(l, "namespace");
       if (l->token.kind != TOK_NAME || parse_keyword(l)) {
@@ -5274,7 +5310,7 @@ static Node *parse_statement_body(Parser *p) {
   if (token_is(l, "import")) {
     Lexer look = *l;
     lex_next(&look);
-    if (!token_is(&look, "(") && !token_is(&look, ".")) {
+    if (!token_is(&look, "(") && !token_is(&look, ".") && !token_is(&look, "<")) {
       /* An import equals assignment may appear inside a namespace body. */
       int assignment = 0;
       if (look.token.kind == TOK_NAME) {
