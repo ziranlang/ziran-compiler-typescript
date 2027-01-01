@@ -2470,11 +2470,13 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
                    error_constructor(base->text);
   /* Capture the value before any computed keys or static initializers.
    * Its constructor type, rather than a same-named type, determines the
-   * inherited members and the implicit constructor signature. */
+   * inherited members and the implicit constructor signature. A nested class
+   * of a Java library is a member of such a value. */
   int value_base =
-      base && !source_base && !js_class && !null_base && !error_base && !element &&
-      (!p->ambient || base->kind == N_CALL || declared_base_value(p, base)) &&
-      !web_script(l->source) && !imported_class_adapter(p, base);
+      (java_base && base->kind == N_GET) ||
+      (base && !source_base && !js_class && !null_base && !error_base && !element &&
+       (!p->ambient || base->kind == N_CALL || declared_base_value(p, base)) &&
+       !web_script(l->source) && !imported_class_adapter(p, base));
   if (value_base) {
     char *key = class_binding_name(p, factory, "Base");
     inline_base = base;
