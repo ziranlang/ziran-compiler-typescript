@@ -450,6 +450,18 @@ static PrivateSlot *private_find_slot(PrivateSlot *slots, const char *name) {
   return NULL;
 }
 
+/* The static methods and accessors of a class exist before its first static field. */
+static void static_method(Node *body, Node **tail, Node **method, Node *item) {
+  Node **after = *method ? &(*method)->next : &body->items;
+  if (*after) {
+    item->next = *after;
+    *after = item;
+  } else {
+    parse_append(&body->items, tail, item);
+  }
+  *method = item;
+}
+
 /* A repeated private name reports both declarations. Static and instance
  * elements cannot share the name; two methods duplicate as functions. */
 static void private_duplicate(Node *first, Node *second, int static_diff,
@@ -2297,6 +2309,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   factory->type_parameters = parse_declaration_parameters(p);
   Node *base = NULL, *parent = NULL, *base_arguments = NULL;
   Node *inline_base = NULL, *before_super = NULL, *super_branch = NULL;
+  Node *heritage_arguments = NULL;
   int js_class = frontend_javascript_source(l->source);
   int deferred_super = 0, constructor_uses_base_member = 0;
   Node *interfaces = NULL, *last_interface = NULL;
@@ -2357,6 +2370,11 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
        * belong to the selected constructor, not to its factory. */
       size_t base_start = l->token.start;
       base = parse_expression(p, 16);
+      if (base->kind == N_NON_NULL && base->items) {
+        /* A line break after the type arguments ends an expression. */
+        heritage_arguments = base->items;
+        base = base->a;
+      }
       if (js_class && base->kind == N_FUNCTION && (base->flags & F_ARROW) &&
           (base->start == base_start ||
            !strncmp(l->source->text + base_start, "async", 5))) {
@@ -2410,7 +2428,6 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   /* An extends expression can carry a cast or a function return annotation.
    * Keep those on the expression when capturing its value. Only arguments
    * following the expression specialize the selected constructor. */
-  Node *heritage_arguments = NULL;
   if (base && token_take(l, "<")) {
     Node *tail = NULL;
     do {
@@ -2557,7 +2574,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   if (!js_class && (parent || value_base) && base && base->kind == N_NAME) {
     static_home->annotation = class_node(base, N_TYPE_QUERY, "super");
   }
-  Node *static_body = make(p, N_BLOCK), *static_tail = NULL;
+  Node *static_body = make(p, N_BLOCK), *static_tail = NULL, *last_shared = NULL;
   Node *methods = NULL, *last_method = NULL, *fields = NULL, *last_field = NULL;
   ClassInputs inputs = {0};
   ClassInputs *outer_keys = (!declaration || js_class) && p->generator &&
@@ -3329,7 +3346,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
           member->c = class_node(member, N_OBJECT, NULL);
           slot->binding = class_node(member, N_EMPTY, NULL);
           if (is_static) {
-            parse_append(&static_body->items, &static_tail, slot->binding);
+            static_method(static_body, &static_tail, &last_shared, slot->binding);
           } else if (js_class) {
             parse_append(&private_methods, &last_private_method, slot->binding);
           } else {
@@ -3351,7 +3368,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
           if (is_static && decorators) {
             parse_append(&definitions, &last_definition, definition);
           } else if (is_static) {
-            parse_append(&static_body->items, &static_tail, definition);
+            static_method(static_body, &static_tail, &last_shared, definition);
           } else {
             parse_append(&methods, &last_method, definition);
           }
@@ -3683,7 +3700,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
       slot->is_method = is_method;
       binding->flags = readonly && member->b ? F_CONST : 0;
       binding->items->annotation = member->annotation;
-      if (is_static) {
+      if (is_static && is_method) {
+        static_method(static_body, &static_tail, &last_shared, binding);
+      } else if (is_static) {
         parse_append(&static_body->items, &static_tail, binding);
       } else if (js_class && is_method) {
         parse_append(&private_methods, &last_private_method, binding);
@@ -3721,7 +3740,11 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
           }
           init->a = class_definition(member, value, !is_method);
         }
-        parse_append(&static_body->items, &static_tail, init);
+        if (is_method) {
+          static_method(static_body, &static_tail, &last_shared, init);
+        } else {
+          parse_append(&static_body->items, &static_tail, init);
+        }
       }
     } else if (member->b) {
       Node *init;
