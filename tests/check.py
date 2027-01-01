@@ -53,6 +53,13 @@ def verify(compiler, runner, validator, package, output, env):
 # Compare every code and location, including the cases with no diagnostics.
 # The oracle is TypeScript 7.0.2 with this same project configuration.
 JS_CHECKS = (
+    ("var app = app || {};", {}, ["7022@1:5"]),
+    ("var app = app ?? {};", {}, ["7022@1:5"]),
+    ("var a = 1, b = b;", {}, ["7022@1:12"]),
+    ("var app = app || {};", {"noImplicitAny": False}, []),
+    ("/** @type {any} */ var app = app || {};", {}, []),
+    ("var app = {}; var app = app || {};", {}, []),
+    ("var app = function () { return app; };", {}, []),
     ("class C {\n/** @returns {false} */ test() { return false; } }", {}, []),
     ("console.log(1);", {"lib": ["ESNext", "DOM"]}, []),
     ("console.log(1);", {}, ["2584@1:1"]),

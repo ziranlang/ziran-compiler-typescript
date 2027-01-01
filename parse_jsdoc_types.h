@@ -52,6 +52,21 @@ static DocBinding *doc_bind(Parser *p, const char *name, Node *value) {
   return v;
 }
 
+/* A var's type depends on both branches of a logical initializer. Stop at
+ * other expressions: a reference inside a deferred body need not be cyclic. */
+static int doc_reads_self(Node *value, const char *name) {
+  if (!value) {
+    return 0;
+  }
+  if (value->kind == N_NAME) {
+    return !strcmp(value->text, name);
+  }
+  return value->kind == N_BINARY &&
+         (!strcmp(value->text, "||") || !strcmp(value->text, "??") ||
+          !strcmp(value->text, "&&")) &&
+         (doc_reads_self(value->a, name) || doc_reads_self(value->b, name));
+}
+
 static Node *doc_alias(Parser *p, const char *name) {
   for (Node *alias = p->doc_types; alias; alias = alias->next) {
     if (!strcmp(alias->text, name)) {

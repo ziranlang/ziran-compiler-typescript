@@ -4738,6 +4738,11 @@ Node *parse_statement(Parser *p) {
       doc_annotation(p, result->a->b, doc, result->a->a->start, DOC_INITIALIZER, NULL);
     } else if (result->kind == N_VARIABLES) {
       for (Node *binding = result->items; binding; binding = binding->next) {
+        int infer_var = (result->flags & F_VAR) &&
+                        binding->source->arena->no_implicit_any && binding->a &&
+                        binding->a->kind == N_NAME &&
+                        doc_reads_self(binding->b, binding->a->text) &&
+                        !doc_binding(p, binding->a->text);
         DocBinding *local = binding->a && binding->a->kind == N_NAME
                                 ? doc_bind(p, binding->a->text, binding->b)
                                 : NULL;
@@ -4754,6 +4759,14 @@ Node *parse_statement(Parser *p) {
             decl->next = s->jsdoc_references;
             s->jsdoc_references = decl;
           }
+        }
+        if (infer_var && local && !local->type) {
+          source_diagnostic(
+              binding->source, binding->a->start,
+              "TS7022: '%s' implicitly has type 'any' because it does not have "
+              "a type annotation and is referenced directly or indirectly in "
+              "its own initializer.",
+              local->name);
         }
         jsdoc_declaration(binding->b, binding == result->items ? doc : 0, 0);
       }
