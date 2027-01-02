@@ -2573,14 +2573,14 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
    * every instance, as JavaScript does, so that a base and each derived
    * class agree on where a method is. super then reads the base prototype
    * through the home object. A Java class that extends one of a library in C
-   * keeps its methods on the instances: that library makes them there, and
-   * super calls look for them there. */
+   * keeps its methods on the instances: that library can make them there, and
+   * super calls look for them in a copy of the instance without the overrides. */
   int shared_methods = !js_class && !frontend_javascript_source(l->source) &&
                        !bound_base && !p->ambient && !null_base &&
                        (!base || source_base || error_base);
   /* Its instances then find the prototype by their kind, without an own parent. */
   int kinded = shared_methods && !base && top_level && declaration == 1 && !decorators;
-  if (shared_methods && base) {
+  if ((shared_methods || bound_base) && base) {
     instance_home->flags |= F_METHOD_NAME;
     instance_home->annotation = shape->c;
   }
@@ -4317,8 +4317,18 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
       }
     }
   }
-  if (!js_class && !shared_methods && source_base &&
-      (methods || constructor_uses_base_member)) {
+  if (bound_base && instance_home->text) {
+    /* A copy of the instance before its overrides, with the same parent: super finds
+     * the methods of the base there, wherever that keeps them. */
+    Node *copy = class_object_call(
+        base, "create",
+        class_object_call(base, "getPrototypeOf", class_node(base, N_NAME, "this")));
+    copy = class_object_call(base, "assign", copy);
+    copy->items->next = class_node(base, N_NAME, "this");
+    parse_append(&body->items, &tail,
+                 class_binding(instance_home, class_object_call(base, "create", copy)));
+  } else if (!js_class && !shared_methods && !bound_base && source_base &&
+             (methods || constructor_uses_base_member)) {
     /* Save the base methods before installing overrides on this instance. */
     Node *snapshot = class_node(base, N_OBJECT, NULL);
     Node *spread = snapshot->items = class_node(base, N_PROPERTY, NULL);
