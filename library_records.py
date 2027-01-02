@@ -13,7 +13,9 @@ PROBES = {
     'promise.ts': 'async function run() { await Promise.resolve(1); } run();',
     'methods.ts': 'String.prototype.slice.call(42, 0);',
     'map.ts': 'new Map([["a",1],["b",2]]);',
-    'object.ts': 'class A { constructor(public value = 1) {} } class B extends A {} console.log(new B().value);',
+    # Plain field access can omit object.c. Read constructor metadata to require it.
+    'object.ts': ('class A { constructor(public value = 1) {} } class B extends A {} '
+                  'console.log(new B().value); console.log(new B().constructor.name);'),
     'simple.ts': 'function show(a: any){console.log(a)} show({x: 1});',
 }
 
@@ -39,7 +41,8 @@ GROUPS['object-number'] = (
     {'object-string-number': js / 'string-number.c'}, (js / 'object.c',))
 GROUPS['object-first'] = (
     {'classes.ts': 'class A { constructor(public value = 1) {} } '
-                   'export function sum(x:number[]){return x[0]+new A().value}'},
+                   'export function sum(x:number[]){return x[0]+new A().value}'
+                   'export function ctor(){return new A().constructor.name}'},
     {'object-operands': js / 'operands.c'}, (js / 'object.c',))
 # When object.c owns the shared math globals, these helpers call its static
 # accessor as well as string-number's. Keep both console layouts distinct.
