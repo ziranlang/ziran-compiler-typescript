@@ -1263,19 +1263,30 @@ static Node *class_brand_add(Node *at, const char *brand) {
   return add;
 }
 
+/* Whether the comment right before N is WORD. */
+static int follows_comment(const Node *n, const char *word) {
+  while (n->kind == N_GET) {
+    n = n->a;
+  }
+  const char *text = n->source->text;
+  size_t end = n->start, length = strlen(word);
+  while (end && text[end - 1] == ' ') {
+    end--;
+  }
+  return end >= length + 4 && !memcmp(text + end - 2, "*/", 2) &&
+         !memcmp(text + end - 2 - length, word, length);
+}
+
 /* A class whose methods are on its prototype finds its instances through
  * their parents, as OrdinaryHasInstance does, and needs no brand. */
 static Node *prototype_test(Node *name) {
-  Node *object = class_node(name, N_GET, "prototype");
-  object->a = class_object(name);
-  Node *method = class_node(name, N_GET, "isPrototypeOf");
-  method->a = object;
-  Node *call = class_node(name, N_CALL, NULL);
-  call->a = class_node(name, N_GET, "call");
-  call->a->a = method;
-  call->items = class_prototype(name);
-  call->items->next = class_node(name, N_NAME, "value");
-  return call;
+  Node *test = class_node(name, N_UNARY, "[[ClassTest]]");
+  test->a = class_prototype(name);
+  test->items = class_node(name, N_NAME, "value");
+  Node *cast = class_node(name, N_CAST, "as");
+  cast->a = test;
+  cast->annotation = class_node(name, N_TYPE_NAME, "any");
+  return cast;
 }
 
 static void class_brand(Node *name, const char *brand, int shared, Node **keys,
@@ -2449,6 +2460,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   const char *extension = strrchr(l->source->path, '.');
   int java_class = extension && !strcmp(extension, ".java");
   int java_base = base && java_class;
+  int bound_base = java_base && follows_comment(base, "@__BOUND__");
   int null_base = !js_class && base && base->kind == N_NULL;
   int source_base =
       parent || java_base ||
@@ -2564,7 +2576,7 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
    * instance convention. A prototype on just the root breaks super calls
    * and introduces a runtime class reference into type-only imports. */
   int shared_methods = !js_class && !frontend_javascript_source(l->source) &&
-                       !p->ambient && !java_class && !null_base &&
+                       !bound_base && !p->ambient && !null_base &&
                        (!base || source_base || error_base);
   /* Its instances then find the prototype by their kind, without an own parent. */
   int kinded = shared_methods && !base && top_level && declaration == 1 && !decorators;
@@ -4421,6 +4433,13 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
     }
   }
   if (declaration && !js_class) {
+    Node *class = binding;
+    while (class->items->b != value) {
+      class = class->next;
+    }
+    for (Node *part = class->next; part; part = part->next) {
+      part->flags |= F_CLASS_PART;
+    }
     return binding;
   }
   Node *expression =
