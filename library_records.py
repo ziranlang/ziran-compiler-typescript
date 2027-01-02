@@ -12,6 +12,9 @@ PROBES = {
     'proxy.ts': 'new Proxy({}, {});',
     'promise.ts': 'async function run() { await Promise.resolve(1); } run();',
     'methods.ts': 'String.prototype.slice.call(42, 0);',
+    'locale.ts': '"a".localeCompare("b");',
+    'number.ts': 'Number.prototype.toFixed.call(1, 2);',
+    'typed.ts': 'Uint8Array.prototype.slice.call(new Uint8Array(2), 0);',
     'map.ts': 'new Map([["a",1],["b",2]]);',
     # Plain field access can omit object.c. Read constructor metadata to require it.
     'object.ts': ('class A { constructor(public value = 1) {} } class B extends A {} '
@@ -21,7 +24,8 @@ PROBES = {
 
 
 JS = ('proxy', 'disposable', 'async-disposable', 'math', 'iterator', 'promise',
-      'collection-source', 'string-methods', 'array-methods', 'object', 'operands',
+      'collection-source', 'string-methods', 'array-methods', 'typed-array-methods',
+      'locale', 'number-methods', 'object', 'operands',
       'operators', 'json', 'console')
 
 # The order of the imports determines which unit owns shared globals.
@@ -40,8 +44,8 @@ mixed = (entry + 'export function sum(x:number[]){return x[0]+x[1]} '
          'export function add(a:any,b:any){return a+b}')
 operators = {name: js / (name + '.c') for name in ('operands', 'operators')}
 GROUPS['object-number'] = (
-    {'class.ts': PROBES['object.ts']},
-    {'object-string-number': js / 'string-number.c'}, (js / 'object.c',))
+    {'class.ts': 'import * as obj from "ziran/javascript/object";' + PROBES['math.ts'] + PROBES['locale.ts']},
+    {'object-' + name: js / (name + '.c') for name in ('string-number', 'math', 'locale')}, (js / 'object.c',))
 GROUPS['object-first'] = (
     {'classes.ts': 'class A { constructor(public value = 1) {} } '
                    'export function sum(x:number[]){return x[0]+new A().value}'
