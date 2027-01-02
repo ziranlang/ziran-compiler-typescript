@@ -33,7 +33,10 @@ GROUPS = {'javascript': (PROBES, sources)}
 GROUPS['regexp'] = (
     {'regexp.ts': 'new RegExp("a").test("abc");'},
     {name: js / (name + '.c') for name in ('regexp', 'regexp-pattern')})
-mixed = ('export function sum(x:number[]){return x[0]+x[1]} '
+# Application helpers share tentative C globals. Export main so the compiler
+# does not isolate each package as it would for an importable library.
+entry = 'export function main() {}'
+mixed = (entry + 'export function sum(x:number[]){return x[0]+x[1]} '
          'export function add(a:any,b:any){return a+b}')
 operators = {name: js / (name + '.c') for name in ('operands', 'operators')}
 GROUPS['object-number'] = (
@@ -42,7 +45,7 @@ GROUPS['object-number'] = (
 GROUPS['object-first'] = (
     {'classes.ts': 'class A { constructor(public value = 1) {} } '
                    'export function sum(x:number[]){return x[0]+new A().value}'
-                   'export function ctor(){return new A().constructor.name}'},
+                   'export function ctor(){return new A().constructor.name}' + entry},
     {'object-operands': js / 'operands.c'}, (js / 'object.c',))
 # When object.c owns the shared math globals, these helpers call its static
 # accessor as well as string-number's. Keep both console layouts distinct.
