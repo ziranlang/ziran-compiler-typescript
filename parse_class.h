@@ -2572,9 +2572,9 @@ static Node *parse_class_impl(Parser *p, int declaration, int abstract,
   /* TypeScript keeps its public methods once on the prototype, the parent of
    * every instance, as JavaScript does, so that a base and each derived
    * class agree on where a method is. super then reads the base prototype
-   * through the home object. Java roots and subclasses must both use the
-   * instance convention. A prototype on just the root breaks super calls
-   * and introduces a runtime class reference into type-only imports. */
+   * through the home object. A Java class that extends one of a library in C
+   * keeps its methods on the instances: that library makes them there, and
+   * super calls look for them there. */
   int shared_methods = !js_class && !frontend_javascript_source(l->source) &&
                        !bound_base && !p->ambient && !null_base &&
                        (!base || source_base || error_base);
